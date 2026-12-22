@@ -129,7 +129,7 @@ class NextLessonWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
-        updateAll(ctx)
+        DiaryWidget.updateAll(ctx)
     }
 }
 
@@ -202,6 +202,6 @@ class HomeworkWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
-        updateAll(ctx)
+        DiaryWidget.updateAll(ctx)
     }
 }
