@@ -29,7 +29,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,14 +56,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val previousCrash = prefs.getString("startup_crash", "").orEmpty()
-        if (previousCrash.isNotBlank()) {
-            showStartupCrash(previousCrash)
-            return
-        }
-
-        applySystemBars(prefs.getString("theme", "noir") != "chalk")
 
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#0D0E12"))
@@ -104,6 +95,8 @@ class MainActivity : Activity() {
             )
         )
         setContentView(root)
+        // API 30+ needs a created DecorView before reading WindowInsetsController.
+        applySystemBars(prefs.getString("theme", "noir") != "chalk")
     }
 
     override fun onResume() {
@@ -118,27 +111,33 @@ class MainActivity : Activity() {
             window.statusBarColor = bg
             window.navigationBarColor = bg
         }
+
+        val decor = window.decorView
         if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.let { c ->
-                val flags = if (dark) 0 else (
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                    )
-                c.setSystemBarsAppearance(
-                    flags,
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                )
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val appearance = if (dark) 0 else mask
+            decor.post {
+                window.insetsController?.setSystemBarsAppearance(appearance, mask)
             }
         } else if (Build.VERSION.SDK_INT >= 23) {
-            window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            decor.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         }
+
         if (::root.isInitialized) root.setBackgroundColor(bg)
         if (::web.isInitialized) web.setBackgroundColor(bg)
     }
 
     inner class Bridge {
         @JavascriptInterface fun data(): String = prefs.getString("data", "{}") ?: "{}"
+
+        @JavascriptInterface fun saveData(json: String) {
+            runCatching {
+                val parsed = JSONObject(json)
+                prefs.edit().putString("data", parsed.toString()).apply()
+                DiaryWidget.updateAll(this@MainActivity)
+            }
+        }
 
         @JavascriptInterface fun doneList(): String = prefs.getString("done_hw", "[]") ?: "[]"
 
@@ -164,7 +163,8 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun hasToken(): Boolean =
-            !prefs.getString("token", "").isNullOrEmpty()
+            !prefs.getString("token", "").isNullOrEmpty() ||
+                !prefs.getString("extra_cookie", "").isNullOrEmpty()
 
         @JavascriptInterface fun widgetCount(): Int {
             val mgr = AppWidgetManager.getInstance(this@MainActivity)
@@ -238,6 +238,7 @@ class MainActivity : Activity() {
                 .remove("data")
                 .remove("done_hw")
                 .remove("last_error")
+                .remove("api_urls")
                 .apply()
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
@@ -272,7 +273,9 @@ class MainActivity : Activity() {
             val res = DiaryApi.sync(this)
             js("setSyncing(false)")
             if (res.isSuccess) {
-                js("render();toast('Обновлено')")
+                val warning = res.getOrNull()?.optString("sync_warning").orEmpty()
+                val message = if (warning.isBlank()) "Обновлено" else "Обновлено частично — откройте диагностику API"
+                js("render();toast(${JSONObject.quote(message)})")
             } else {
                 val msg = res.exceptionOrNull()?.message ?: "Нет связи"
                 js("toast(${JSONObject.quote(msg)})")
@@ -506,7 +509,7 @@ class MainActivity : Activity() {
     }
 
     private fun closeLogin() {
-        loginWrap?.let { wrap -> root.removeView(wrap) }
+        loginWrap?.let { wrap -> if (::root.isInitialized) root.removeView(wrap) }
         loginWeb?.let { w ->
             w.stopLoading()
             w.destroy()
@@ -523,69 +526,6 @@ class MainActivity : Activity() {
         } else {
             super.onBackPressed()
         }
-    }
-
-    private fun showStartupCrash(report: String) {
-        val page = ScrollView(this)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            setBackgroundColor(Color.parseColor("#0D0E12"))
-        }
-
-        val heading = TextView(this).apply {
-            text = "ПРИЛОЖЕНИЕ ЗАВЕРШИЛОСЬ С ОШИБКОЙ"
-            setTextColor(Color.parseColor("#C8FF00"))
-            textSize = 18f
-            setPadding(0, 0, 0, dp(12))
-        }
-        val hint = TextView(this).apply {
-            text = "Скопируй отчёт ниже и отправь его в чат. По нему можно определить причину вылета."
-            setTextColor(Color.parseColor("#F4F1EA"))
-            textSize = 14f
-            setPadding(0, 0, 0, dp(16))
-        }
-        val details = TextView(this).apply {
-            text = report
-            setTextColor(Color.parseColor("#D5D8DF"))
-            textSize = 12f
-            typeface = android.graphics.Typeface.MONOSPACE
-            setTextIsSelectable(true)
-        }
-        val copy = TextView(this).apply {
-            text = "СКОПИРОВАТЬ ОТЧЁТ"
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#0D0E12"))
-            setBackgroundColor(Color.parseColor("#C8FF00"))
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            setOnClickListener {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Crash report", report))
-                text = "ОТЧЁТ СКОПИРОВАН"
-            }
-        }
-        val retry = TextView(this).apply {
-            text = "ПОВТОРИТЬ ЗАПУСК"
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#F4F1EA"))
-            setPadding(dp(14), dp(16), dp(14), dp(16))
-            setOnClickListener {
-                prefs.edit().remove("startup_crash").commit()
-                recreate()
-            }
-        }
-
-        content.addView(heading)
-        content.addView(hint)
-        content.addView(copy, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        content.addView(retry, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        content.addView(details)
-        page.addView(content)
-        setContentView(page)
     }
 
     override fun onDestroy() {
@@ -614,20 +554,26 @@ object DiaryApi {
         path: String,
         token: String,
         extraCookie: String,
-        profileId: String
+        profileId: String,
+        subsystem: String,
+        clientType: String?,
+        mesRole: String?
     ): Pair<Int, String> {
-        val conn = URL("$baseUrl$path").openConnection() as HttpURLConnection
+        val conn = URL("${baseUrl.trimEnd('/')}$path").openConnection() as HttpURLConnection
         return try {
             conn.requestMethod = "GET"
             conn.connectTimeout = 15000
-            conn.readTimeout = 15000
+            conn.readTimeout = 20000
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("Accept", "application/json, text/plain, */*")
-            conn.setRequestProperty("X-mes-subsystem", "familyweb")
+            conn.setRequestProperty("X-Mes-Subsystem", subsystem)
             if (token.isNotEmpty()) {
                 conn.setRequestProperty("Authorization", "Bearer $token")
                 conn.setRequestProperty("auth-token", token)
             }
+            if (!clientType.isNullOrBlank()) conn.setRequestProperty("Client-Type", clientType)
+            if (!mesRole.isNullOrBlank()) conn.setRequestProperty("X-Mes-Role", mesRole)
+
             val cookie = when {
                 extraCookie.isNotEmpty() -> extraCookie
                 token.isNotEmpty() -> "aupd_token=$token"
@@ -650,24 +596,33 @@ object DiaryApi {
         paths: List<String>,
         token: String,
         extraCookie: String,
-        profileId: String
+        profileId: String,
+        clientType: String? = null,
+        mesRole: String? = null
     ): Triple<String, String, String>? {
         var authErr = ""
         var lastErr = ""
         for (base in bases) {
             for (path in paths) {
-                try {
-                    val (code, body) = requestRaw(base, path, token, extraCookie, profileId)
-                    if (code in 200..299 && body.trimStart().let { it.startsWith("{") || it.startsWith("[") }) {
-                        return Triple(base, path, body)
+                for (subsystem in listOf("familymp", "familyweb")) {
+                    try {
+                        val (code, body) = requestRaw(
+                            base, path, token, extraCookie, profileId,
+                            subsystem, clientType, mesRole
+                        )
+                        if (code in 200..299 && body.trimStart().let {
+                                it.startsWith("{") || it.startsWith("[")
+                            }) {
+                            return Triple(base, path, body)
+                        }
+                        if (code == 401 || code == 403) {
+                            authErr = "Сессия истекла или API отклонил доступ (HTTP $code)"
+                        } else {
+                            lastErr = "HTTP $code на $base$path"
+                        }
+                    } catch (e: Exception) {
+                        lastErr = "${e.javaClass.simpleName}: ${e.message}"
                     }
-                    if (code == 401 || code == 403) {
-                        authErr = "Сессия истекла (HTTP $code) — войдите снова"
-                    } else {
-                        lastErr = "HTTP $code на $base$path"
-                    }
-                } catch (e: Exception) {
-                    lastErr = "${e.javaClass.simpleName}: ${e.message}"
                 }
             }
         }
@@ -708,10 +663,61 @@ object DiaryApi {
     private fun extractHwText(obj: JSONObject): String {
         val direct = obj.first("description", "homework", "text")
         if (direct.isNotEmpty()) return direct
-        obj.optJSONObject("homework_entry")?.let { e ->
-            val t = e.first("description", "homework")
-            if (t.isNotEmpty()) return t
+
+        val descriptions = obj.optJSONArray("descriptions")
+        if (descriptions != null) {
+            val text = (0 until descriptions.length())
+                .map { descriptions.optString(it).trim() }
+                .filter { it.isNotEmpty() && it != "null" }
+                .distinct()
+                .joinToString(" • ")
+            if (text.isNotEmpty()) return text
         }
+
+        val entries = obj.optJSONArray("entries")
+        if (entries != null) {
+            val text = (0 until entries.length()).mapNotNull { index ->
+                val entry = entries.optJSONObject(index) ?: return@mapNotNull null
+                extractHwText(entry).takeIf { it.isNotBlank() }
+            }.distinct().joinToString(" • ")
+            if (text.isNotEmpty()) return text
+        }
+
+        obj.optJSONObject("homework_entry")?.let { entry ->
+            val text = extractHwText(entry)
+            if (text.isNotEmpty()) return text
+        }
+        return ""
+    }
+
+    private fun extractEventHomework(value: Any?): String = when (value) {
+        is String -> value.trim()
+        is JSONObject -> extractHwText(value)
+        is JSONArray -> (0 until value.length()).mapNotNull { index ->
+            when (val item = value.opt(index)) {
+                is String -> item.trim().takeIf { it.isNotEmpty() }
+                is JSONObject -> extractHwText(item).takeIf { it.isNotEmpty() }
+                else -> null
+            }
+        }.distinct().joinToString(" • ")
+        else -> ""
+    }
+
+    private fun datePart(raw: String): String {
+        val value = raw.trim()
+        if (value.length >= 10 && value[4] == '-' && value[7] == '-') return value.substring(0, 10)
+        val parts = value.split(".")
+        if (parts.size == 3 && parts[2].take(4).length == 4) {
+            return "${parts[2].take(4)}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}"
+        }
+        return ""
+    }
+
+    private fun timePart(raw: String): String {
+        val value = raw.trim()
+        val tIndex = value.indexOf('T')
+        if (tIndex >= 0 && value.length >= tIndex + 6) return value.substring(tIndex + 1, tIndex + 6)
+        if (value.length >= 5 && value[2] == ':') return value.substring(0, 5)
         return ""
     }
 
@@ -725,14 +731,13 @@ object DiaryApi {
 
         val savedBase = p.getString("base_url", DEFAULT_BASE).orEmpty().ifEmpty { DEFAULT_BASE }
         val savedPid = p.getString("profile_id", "").orEmpty()
-        val bases = listOf(savedBase, DEFAULT_BASE, "https://edurb.ru").distinct()
+        val bases = listOf(savedBase, DEFAULT_BASE).map { it.trimEnd('/') }.distinct()
 
         val profileHit = fetchFirstOk(
             bases,
             listOf(
-                "/api/family/web/v1/profile",
                 "/api/family/mobile/v1/profile",
-                "/family/mobile/v1/profile"
+                "/api/family/web/v1/profile"
             ),
             token, extraCookie, savedPid
         ) ?: error("Профиль не найден")
@@ -742,7 +747,7 @@ object DiaryApi {
 
         val profileJson = JSONObject(profileHit.third)
         val me = profileJson.optJSONObject("profile") ?: profileJson
-        val childrenRaw = profileJson.optJSONArray("children").objects()
+        val childrenRaw = (profileJson.optJSONArray("children") ?: me.optJSONArray("children")).objects()
         val childIdx = if (childrenRaw.isNotEmpty()) {
             p.getInt("child_idx", 0).coerceIn(0, childrenRaw.lastIndex)
         } else 0
@@ -751,6 +756,7 @@ object DiaryApi {
         val pid = me.first("id", "profile_id").ifEmpty { savedPid }
         val sid = child.first("id", "student_id")
         val guid = child.first("contingent_guid", "person_id", "guid")
+            .ifEmpty { me.first("contingent_guid", "person_id", "guid") }
         if (pid.isNotEmpty()) p.edit().putString("profile_id", pid).apply()
 
         val childrenOut = JSONArray()
@@ -775,58 +781,56 @@ object DiaryApi {
         val marksFrom = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -60) }
         val hwTo = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 14) }
 
+        val cachedData = runCatching { JSONObject(p.getString("data", "{}").orEmpty()) }
+            .getOrDefault(JSONObject())
+        val warnings = mutableListOf<String>()
         val lessonsList = mutableListOf<JSONObject>()
         val marksList = mutableListOf<JSONObject>()
         val hwList = mutableListOf<JSONObject>()
         val hwKeys = mutableSetOf<String>()
+        var scheduleLoaded = false
+        var marksLoaded = false
+        var homeworksLoaded = false
 
         if (guid.isNotEmpty()) {
-            runCatching {
+            try {
                 val evHit = fetchFirstOk(
                     listOf(activeBase),
                     listOf(
                         "/api/eventcalendar/v1/api/events?person_ids=${enc(guid)}&begin_date=${fmtDate(monday)}&end_date=${fmtDate(endEvents)}&expand=homework,marks"
                     ),
-                    token, extraCookie, pid
+                    token, extraCookie, pid,
+                    clientType = "diary-mobile",
+                    mesRole = "student"
                 )
                 if (evHit != null) {
+                    scheduleLoaded = true
                     val events = extractArray(evHit.third, "response", "payload", "items")
-                        .sortedBy { it.first("start_at", "date") }
+                        .sortedBy { it.first("start_at", "start", "date") }
 
                     for (ev in events) {
-                        val startRaw = ev.first("start_at", "start")
-                        val finishRaw = ev.first("finish_at", "end_at", "end")
-                        val date = startRaw.take(10).ifEmpty { ev.first("date").take(10) }
-                        val time = if (startRaw.length >= 16) startRaw.substring(11, 16) else ""
-                        val endTime = if (finishRaw.length >= 16) finishRaw.substring(11, 16) else ""
-                        val subject = ev.first("subject_name", "title", "name")
+                        val startRaw = ev.first("start_at", "start", "begin_at", "begin_time", "date")
+                        val finishRaw = ev.first("finish_at", "end_at", "end", "finish", "end_time")
+                        val date = datePart(startRaw).ifEmpty { datePart(ev.first("date")) }
+                        val time = timePart(startRaw).ifEmpty { timePart(ev.first("time")) }
+                        val endTime = timePart(finishRaw)
+                        val subject = ev.first("subject_name", "lesson_name", "title", "name")
                             .ifEmpty { ev.optJSONObject("subject")?.first("name").orEmpty() }
-                        val room = ev.first("room_number", "room_name", "room")
+                        val room = ev.first("room_number", "room_name", "place", "room")
                         val teacher = ev.first("teacher_name", "author_name")
-
-                        var inlineHw = ""
-                        when (val hwField = ev.opt("homework")) {
-                            is String -> inlineHw = hwField.trim()
-                            is JSONObject -> inlineHw = extractHwText(hwField)
-                            is JSONArray -> {
-                                inlineHw = hwField.objects()
-                                    .mapNotNull { h ->
-                                        val txt = extractHwText(h)
-                                            .ifEmpty { h.optJSONArray("descriptions")?.optString(0).orEmpty() }
-                                        txt.takeIf { it.isNotEmpty() }
-                                    }.joinToString(" • ")
-                            }
-                        }
+                            .ifEmpty { ev.optJSONObject("teacher")?.first("full_name", "name").orEmpty() }
+                        val inlineHw = extractEventHomework(ev.opt("homework"))
 
                         val inlineMarks = JSONArray()
-                        for (m in ev.optJSONArray("marks").objects()) {
-                            val valStr = m.first("value", "grade")
-                            if (valStr.isNotEmpty()) {
+                        for (mark in ev.optJSONArray("marks").objects()) {
+                            val value = mark.first("value", "grade")
+                            if (value.isNotEmpty()) {
                                 inlineMarks.put(
                                     JSONObject()
-                                        .put("value", valStr)
-                                        .put("weight", m.optInt("weight", 1).coerceAtLeast(1))
-                                        .put("comment", m.first("comment"))
+                                        .put("value", value)
+                                        .put("weight", mark.optInt("weight", 1).coerceAtLeast(1))
+                                        .put("comment", mark.first("comment"))
+                                        .put("is_point", mark.optBoolean("is_point", false))
                                 )
                             }
                         }
@@ -846,56 +850,72 @@ object DiaryApi {
                         }
                     }
                 }
+            } catch (e: Exception) {
+                warnings.add("Расписание: ${e.message ?: e.javaClass.simpleName}")
             }
+        } else {
+            warnings.add("Расписание: в профиле не найден ID ученика (contingent_guid)")
+        }
+        if (!scheduleLoaded) {
+            cachedData.optJSONArray("lessons").objects().forEach { lessonsList.add(it) }
         }
 
         if (sid.isNotEmpty()) {
-            runCatching {
-                val mHit = fetchFirstOk(
+            try {
+                val marksHit = fetchFirstOk(
                     listOf(activeBase),
                     listOf(
-                        "/api/family/web/v1/marks?student_id=${enc(sid)}&from=${fmtDate(marksFrom)}&to=${fmtDate(today)}",
-                        "/api/family/mobile/v1/marks?student_id=${enc(sid)}&from=${fmtDate(marksFrom)}&to=${fmtDate(today)}"
+                        "/api/family/mobile/v1/marks?student_id=${enc(sid)}&from=${fmtDate(marksFrom)}&to=${fmtDate(today)}",
+                        "/api/family/web/v1/marks?student_id=${enc(sid)}&from=${fmtDate(marksFrom)}&to=${fmtDate(today)}"
                     ),
                     token, extraCookie, pid
                 )
-                if (mHit != null) {
-                    val items = extractArray(mHit.third, "payload", "response", "items")
-                        .sortedByDescending { it.first("date", "created_at") }
-                    for (m in items) {
-                        val v = m.first("value", "grade")
-                        if (v.isEmpty()) continue
-                        val isPoint = m.optBoolean("is_point", false) || v == "•" || v == "."
+                if (marksHit != null) {
+                    marksLoaded = true
+                    val items = extractArray(marksHit.third, "payload", "response", "items")
+                        .sortedByDescending { it.first("date", "created_at", "updated_at") }
+                    for (mark in items) {
+                        val value = mark.first("value", "grade")
+                        if (value.isEmpty()) continue
+                        val isPoint = mark.optBoolean("is_point", false) || value == "•" || value == "."
                         marksList.add(
                             JSONObject()
-                                .put("date", m.first("date", "created_at").take(10))
-                                .put("subject", m.first("subject_name").ifEmpty { "Предмет" })
-                                .put("value", v)
-                                .put("weight", m.optInt("weight", 1).coerceAtLeast(1))
-                                .put("comment", m.first("comment"))
-                                .put("control", m.first("control_form_name"))
+                                .put("date", datePart(mark.first("date", "created_at", "updated_at")))
+                                .put("subject", mark.first("subject_name").ifEmpty { "Предмет" })
+                                .put("value", value)
+                                .put("weight", mark.optInt("weight", 1).coerceAtLeast(1))
+                                .put("comment", mark.first("comment"))
+                                .put("control", mark.first("control_form_name"))
                                 .put("is_point", isPoint)
                         )
                     }
                 }
+            } catch (e: Exception) {
+                warnings.add("Оценки: ${e.message ?: e.javaClass.simpleName}")
             }
+        } else {
+            warnings.add("Оценки: в профиле не найден ID ученика")
+        }
+        if (!marksLoaded) {
+            cachedData.optJSONArray("marks").objects().forEach { marksList.add(it) }
         }
 
         if (sid.isNotEmpty()) {
-            runCatching {
-                val hHit = fetchFirstOk(
+            try {
+                val homeworkHit = fetchFirstOk(
                     listOf(activeBase),
                     listOf(
-                        "/api/family/web/v1/homeworks?student_id=${enc(sid)}&from=${fmtDate(today)}&to=${fmtDate(hwTo)}",
-                        "/api/family/mobile/v1/homeworks?student_id=${enc(sid)}&from=${fmtDate(today)}&to=${fmtDate(hwTo)}"
+                        "/api/family/mobile/v1/homeworks?student_id=${enc(sid)}&from=${fmtDate(today)}&to=${fmtDate(hwTo)}&sort_column=date&sort_direction=asc",
+                        "/api/family/web/v1/homeworks?student_id=${enc(sid)}&from=${fmtDate(today)}&to=${fmtDate(hwTo)}"
                     ),
                     token, extraCookie, pid
                 )
-                if (hHit != null) {
-                    for (h in extractArray(hHit.third, "payload", "response", "items")) {
-                        val date = h.first("date_prepared_for", "date", "date_assigned_on").take(10)
-                        val subject = h.first("subject_name").ifEmpty { "Предмет" }
-                        val text = extractHwText(h)
+                if (homeworkHit != null) {
+                    homeworksLoaded = true
+                    for (homework in extractArray(homeworkHit.third, "payload", "response", "items")) {
+                        val date = datePart(homework.first("date_prepared_for", "date", "date_assigned_on"))
+                        val subject = homework.first("subject_name").ifEmpty { "Предмет" }
+                        val text = extractHwText(homework)
                         if (text.isEmpty()) continue
                         val key = "${date}_${subject}_${text.take(40).hashCode()}"
                         if (hwKeys.add(key)) {
@@ -909,7 +929,14 @@ object DiaryApi {
                         }
                     }
                 }
+            } catch (e: Exception) {
+                warnings.add("Домашние задания: ${e.message ?: e.javaClass.simpleName}")
             }
+        } else {
+            warnings.add("Домашние задания: в профиле не найден ID ученика")
+        }
+        if (!homeworksLoaded) {
+            cachedData.optJSONArray("hw").objects().forEach { hwList.add(it) }
         }
 
         if (hwList.isEmpty()) {
@@ -966,11 +993,12 @@ object DiaryApi {
             .put("children", childrenOut)
             .put("lessons", JSONArray(lessonsList))
             .put("marks", JSONArray(marksList))
-            .put("hw", JSONArray(hwList.sortedBy { it.optString("date") }))
+            .put("hw", JSONArray(hwList.distinctBy { it.optString("id") }.sortedBy { it.optString("date") }))
+            .put("sync_warning", warnings.distinct().joinToString("\n"))
 
         p.edit()
             .putString("data", data.toString())
-            .putString("last_error", "")
+            .putString("last_error", warnings.distinct().joinToString("\n"))
             .apply()
 
         DiaryWidget.updateAll(ctx)
