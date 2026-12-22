@@ -38,8 +38,13 @@ class DiaryWidget : AppWidgetProvider() {
         fun updateAll(ctx: Context, refreshing: Boolean = false) {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, DiaryWidget::class.java))
-            if (ids.isEmpty()) { cancelClockTick(ctx); return }
-            for (id in ids) mgr.updateAppWidget(id, buildViews(ctx, refreshing))
+            ids.forEach { mgr.updateAppWidget(it, buildViews(ctx, refreshing)) }
+            NextLessonWidgetProvider.updateAll(ctx)
+            HomeworkWidgetProvider.updateAll(ctx)
+            val hasAnyWidget = ids.isNotEmpty() ||
+                mgr.getAppWidgetIds(ComponentName(ctx, NextLessonWidgetProvider::class.java)).isNotEmpty() ||
+                mgr.getAppWidgetIds(ComponentName(ctx, HomeworkWidgetProvider::class.java)).isNotEmpty()
+            if (!hasAnyWidget) { cancelClockTick(ctx); return }
             scheduleClockTick(ctx)
         }
 
@@ -281,6 +286,18 @@ class DiaryWidget : AppWidgetProvider() {
                 .sortedBy { it.optString("time") }
 
             val views = RemoteViews(ctx.packageName, R.layout.widget)
+            val widgetAccent = runCatching { Color.parseColor(prefs.getString("widget_accent", "#C8FF00") ?: "#C8FF00") }.getOrDefault(Color.parseColor("#C8FF00"))
+            val widgetStyle = prefs.getString("widget_style", "dark") ?: "dark"
+            val showGpa = prefs.getBoolean("widget_show_gpa", true)
+            val showNext = prefs.getBoolean("widget_show_next", true)
+            views.setTextColor(R.id.w_btn_refresh, widgetAccent)
+            views.setTextColor(R.id.w_next_lesson, widgetAccent)
+            if (!showGpa) views.setViewVisibility(R.id.w_gpa_ring, View.GONE)
+            if (widgetStyle == "light") {
+                views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
+                views.setInt(R.id.w_hero, "setBackgroundColor", Color.parseColor("#FFFFFF"))
+                views.setTextColor(R.id.w_hero_title, Color.parseColor("#111827"))
+            }
             views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(ctx))
             views.setOnClickPendingIntent(R.id.w_btn_refresh, refreshIntent(ctx))
             views.setOnClickPendingIntent(R.id.w_tab_lessons, tabIntent(ctx, "lessons", 10))
@@ -313,7 +330,8 @@ class DiaryWidget : AppWidgetProvider() {
                     views.setViewVisibility(R.id.w_hero_topic, if (topic.isBlank()) View.GONE else View.VISIBLE)
                     val nextLesson = todayLessons.getOrNull(currentIdx + 1)
                     views.setTextViewText(R.id.w_next_lesson, if (nextLesson != null) "ДАЛЕЕ · " + nextLesson.optString("time") + " " + nextLesson.optString("subject") else "ПОСЛЕ ЭТОГО УРОКА ЗАНЯТИЙ НЕТ")
-                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
+                    views.setTextColor(R.id.w_next_lesson, widgetAccent)
+                    views.setViewVisibility(R.id.w_next_lesson, if (showNext) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.w_hero_progress, View.VISIBLE)
                     views.setProgressBar(R.id.w_hero_progress, 100, pct, false)
                 }
@@ -330,7 +348,8 @@ class DiaryWidget : AppWidgetProvider() {
                     views.setViewVisibility(R.id.w_hero_topic, if (topic.isBlank()) View.GONE else View.VISIBLE)
                     val afterNext = todayLessons.getOrNull(nextTodayIdx + 1)
                     views.setTextViewText(R.id.w_next_lesson, if (afterNext != null) "ПОТОМ · " + afterNext.optString("time") + " " + afterNext.optString("subject") else "ЭТО ПЕРВЫЙ И ПОСЛЕДНИЙ УРОК")
-                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
+                    views.setTextColor(R.id.w_next_lesson, widgetAccent)
+                    views.setViewVisibility(R.id.w_next_lesson, if (showNext) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.w_hero_progress, View.GONE)
                 }
                 dayLessons.isNotEmpty() -> {
@@ -346,7 +365,8 @@ class DiaryWidget : AppWidgetProvider() {
                     views.setViewVisibility(R.id.w_hero_topic, if (topic.isBlank()) View.GONE else View.VISIBLE)
                     val afterFirst = dayLessons.getOrNull(1)
                     views.setTextViewText(R.id.w_next_lesson, if (afterFirst != null) "ПОТОМ · " + afterFirst.optString("time") + " " + afterFirst.optString("subject") else "РАСПИСАНИЕ НА ЭТОТ ДЕНЬ")
-                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
+                    views.setTextColor(R.id.w_next_lesson, widgetAccent)
+                    views.setViewVisibility(R.id.w_next_lesson, if (showNext) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.w_hero_progress, View.GONE)
                 }
                 else -> {
