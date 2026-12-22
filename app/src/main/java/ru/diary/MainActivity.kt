@@ -151,6 +151,56 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun extras(): String = prefs.getString("extras", "{}") ?: "{}"
 
+        @JavascriptInterface fun appearance(): String = prefs.getString("appearance", "{}") ?: "{}"
+
+        @JavascriptInterface fun saveAppearance(json: String) {
+            runCatching {
+                val obj = JSONObject(json)
+                prefs.edit().putString("appearance", obj.toString())
+                    .putString("widget_accent", obj.optString("widgetAccent", "#C8FF00"))
+                    .putString("widget_style", obj.optString("widgetStyle", "dark"))
+                    .putBoolean("widget_show_gpa", obj.optBoolean("showGpa", true))
+                    .putBoolean("widget_show_next", obj.optBoolean("showNext", true))
+                    .apply()
+                DiaryWidget.updateAll(this@MainActivity)
+            }
+        }
+
+        @JavascriptInterface fun assistantConfig(): String = JSONObject()
+            .put("endpoint", prefs.getString("assistant_endpoint", "https://api.openai.com/v1/chat/completions"))
+            .put("model", prefs.getString("assistant_model", "gpt-4o-mini"))
+            .put("hasKey", AssistantSecretStore.hasKey(this@MainActivity))
+            .toString()
+
+        @JavascriptInterface fun saveAssistantConfig(endpoint: String, model: String, key: String): Boolean {
+            val target = endpoint.trim()
+            val uri = runCatching { Uri.parse(target) }.getOrNull() ?: return false
+            if (uri.scheme != "https" || uri.host.isNullOrBlank() || model.isBlank()) return false
+            return runCatching {
+                prefs.edit().putString("assistant_endpoint", target)
+                    .putString("assistant_model", model.trim()).apply()
+                if (key.isNotBlank()) AssistantSecretStore.save(this@MainActivity, key)
+                true
+            }.getOrDefault(false)
+        }
+
+        @JavascriptInterface fun clearAssistantKey() {
+            AssistantSecretStore.save(this@MainActivity, "")
+        }
+
+        @JavascriptInterface fun askAssistant(historyJson: String) {
+            thread {
+                val result = runCatching { StudyAssistantApi.ask(this@MainActivity, historyJson) }
+                val reply = result.getOrNull().orEmpty()
+                val error = result.exceptionOrNull()?.message.orEmpty()
+                if (result.isSuccess) {
+                    js("if(window.onAssistantResponse)window.onAssistantResponse(${JSONObject.quote(reply)},false)")
+                } else {
+                    js("if(window.onAssistantResponse)window.onAssistantResponse(${JSONObject.quote(error)},true)")
+                }
+            }
+        }
+
         @JavascriptInterface fun saveExtras(json: String) {
             runCatching { prefs.edit().putString("extras", JSONObject(json).toString()).apply() }
         }
@@ -234,7 +284,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun widgetCount(): Int {
             val mgr = AppWidgetManager.getInstance(this@MainActivity)
-            return mgr.getAppWidgetIds(ComponentName(this@MainActivity, DiaryWidget::class.java)).size
+            return mgr.getAppWidgetIds(ComponentName(this@MainActivity, DiaryWidget::class.java)).size +
+                mgr.getAppWidgetIds(ComponentName(this@MainActivity, NextLessonWidgetProvider::class.java)).size +
+                mgr.getAppWidgetIds(ComponentName(this@MainActivity, HomeworkWidgetProvider::class.java)).size
         }
 
         @JavascriptInterface fun updateWidget() {
@@ -242,7 +294,7 @@ class MainActivity : Activity() {
             js("toast('Виджет обновлён')")
         }
 
-        @JavascriptInterface fun pinWidget() = runOnUiThread {
+        @JavascriptInterface fun pinWidget(kind: String) = runOnUiThread {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 showManualWidgetHelp()
                 return@runOnUiThread
@@ -252,20 +304,25 @@ class MainActivity : Activity() {
                 showManualWidgetHelp()
                 return@runOnUiThread
             }
-            val provider = ComponentName(this@MainActivity, DiaryWidget::class.java)
-            val extras = Bundle().apply {
-                putParcelable(
-                    AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
-                    DiaryWidget.buildViews(this@MainActivity, refreshing = false)
-                )
+            val providerClass = when (kind) {
+                "next" -> NextLessonWidgetProvider::class.java
+                "homework" -> HomeworkWidgetProvider::class.java
+                else -> DiaryWidget::class.java
             }
-            val cbIntent = Intent(this@MainActivity, DiaryWidget::class.java).apply {
+            val preview = when (kind) {
+                "next" -> NextLessonWidgetProvider.buildPreview(this@MainActivity)
+                "homework" -> HomeworkWidgetProvider.buildPreview(this@MainActivity)
+                else -> DiaryWidget.buildViews(this@MainActivity, refreshing = false)
+            }
+            val provider = ComponentName(this@MainActivity, providerClass)
+            val extras = Bundle().apply {
+                putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview)
+            }
+            val callback = Intent(this@MainActivity, DiaryWidget::class.java).apply {
                 action = DiaryWidget.ACTION_PINNED
             }
             val cb = PendingIntent.getBroadcast(
-                this@MainActivity,
-                777,
-                cbIntent,
+                this@MainActivity, 780 + kind.hashCode().and(0x3FF), callback,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val requested = runCatching { mgr.requestPinAppWidget(provider, extras, cb) }.getOrDefault(false)
