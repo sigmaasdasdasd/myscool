@@ -167,11 +167,24 @@ class MainActivity : Activity() {
             }
         }
 
-        @JavascriptInterface fun assistantConfig(): String = JSONObject()
-            .put("endpoint", prefs.getString("assistant_endpoint", "https://api.openai.com/v1/chat/completions"))
-            .put("model", prefs.getString("assistant_model", "gpt-4o-mini"))
-            .put("hasKey", AssistantSecretStore.hasKey(this@MainActivity))
-            .toString()
+        @JavascriptInterface fun assistantConfig(): String {
+            val storedEndpoint = prefs.getString("assistant_endpoint", null).orEmpty()
+            val storedModel = prefs.getString("assistant_model", null).orEmpty()
+            val migrate = storedEndpoint.isBlank() || storedEndpoint.contains("api.openai.com", ignoreCase = true)
+            val endpoint = if (migrate) "https://generativelanguage.googleapis.com/v1beta" else storedEndpoint
+            val model = if (migrate || storedModel.isBlank() || storedModel == "gpt-4o-mini") {
+                "gemini-3.5-flash-lite"
+            } else storedModel
+            if (migrate || storedModel.isBlank() || storedModel == "gpt-4o-mini") {
+                prefs.edit().putString("assistant_endpoint", endpoint)
+                    .putString("assistant_model", model).apply()
+            }
+            return JSONObject()
+                .put("endpoint", endpoint)
+                .put("model", model)
+                .put("hasKey", AssistantSecretStore.hasKey(this@MainActivity))
+                .toString()
+        }
 
         @JavascriptInterface fun saveAssistantConfig(endpoint: String, model: String, key: String): Boolean {
             val target = endpoint.trim()
