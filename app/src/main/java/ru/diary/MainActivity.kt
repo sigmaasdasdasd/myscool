@@ -99,6 +99,13 @@ class MainActivity : Activity() {
         // API 30+ needs a created DecorView before reading WindowInsetsController.
         applySystemBars(prefs.getString("theme", "noir") != "chalk")
         DiaryReminders.schedule(this)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !prefs.getBoolean("notification_permission_requested", false)
+        ) {
+            prefs.edit().putBoolean("notification_permission_requested", true).apply()
+            window.decorView.post { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4202) }
+        }
     }
 
     override fun onResume() {
@@ -155,21 +162,14 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun controlAlertsEnabled(): Boolean = prefs.getBoolean("control_alerts_enabled", true)
 
-        @JavascriptInterface fun setControlAlerts(enabled: Boolean) {
-            prefs.edit().putBoolean("control_alerts_enabled", enabled).apply()
-            if (enabled && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                runOnUiThread { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4202) }
-            } else {
-                DiaryReminders.scheduleControlCheck(this@MainActivity)
-            }
-        }
-
-        @JavascriptInterface fun controlAlertsEnabled(): Boolean = prefs.getBoolean("control_alerts_enabled", true)
+        @JavascriptInterface fun notificationPermissionGranted(): Boolean =
+            Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
         @JavascriptInterface fun setControlAlerts(enabled: Boolean) {
-            prefs.edit().putBoolean("control_alerts_enabled", enabled).apply()
+            prefs.edit()
+                .putBoolean("control_alerts_enabled", enabled)
+                .putBoolean("notification_permission_requested", true)
+                .apply()
             if (enabled && Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
@@ -598,15 +598,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 4202) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                DiaryReminders.scheduleControlCheck(this)
-                js("toast('Уведомления о контрольных включены')")
-            } else {
-                prefs.edit().putBoolean("control_alerts_enabled", false).apply()
-                js("toast('Разреши уведомления в настройках Android')")
-            }
-        }
-        if (requestCode == 4202) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                prefs.edit().putBoolean("control_alerts_enabled", true).apply()
                 DiaryReminders.scheduleControlCheck(this)
                 js("toast('Уведомления о контрольных включены')")
             } else {
@@ -869,7 +861,7 @@ object DiaryApi {
     }
 
     private fun extractAssessment(event: JSONObject, marks: JSONArray): String {
-        val pattern = Regex("(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)")
+        val pattern = Regex("(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкт\\b|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)")
         val keys = arrayOf(
             "assessment_type", "control_type", "control_form_name", "control_work",
             "control_work_name", "work_type", "event_type", "type_name",
