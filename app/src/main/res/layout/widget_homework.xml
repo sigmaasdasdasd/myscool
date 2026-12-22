@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homework_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="13dp"
+    android:background="@drawable/widget_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="МОЙ ФОКУС"
+            android:textColor="#A2A8B4"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/homework_widget_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="3 осталось"
+            android:textColor="#C8FF00"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/homework_widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="7dp"
+        android:max="10"
+        android:progress="4"
+        android:progressDrawable="@drawable/widget_progress" />
+
+    <TextView
+        android:id="@+id/homework_widget_row1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:padding="7dp"
+        android:background="@drawable/widget_row_bg"
+        android:text="• Алгебра · 23.12&#10;Упражнения 1–5"
+        android:textColor="#F4F1EA"
+        android:textSize="10sp"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/homework_widget_row2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:padding="7dp"
+        android:background="@drawable/widget_row_bg"
+        android:text="• Физика · 23.12&#10;Подготовить конспект"
+        android:textColor="#F4F1EA"
+        android:textSize="10sp"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/homework_widget_row3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:padding="7dp"
+        android:background="@drawable/widget_row_bg"
+        android:text="• История · 24.12&#10;Повторить тему"
+        android:textColor="#F4F1EA"
+        android:textSize="10sp"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/homework_widget_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:text="Сделай маленький шаг сегодня."
+        android:textColor="#A2A8B4"
+        android:textSize="9sp"
+        android:maxLines="2" />
+
+    <TextView
+        android:id="@+id/homework_widget_control"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:padding="7dp"
+        android:background="@drawable/widget_pill_dark"
+        android:text="БЛИЖАЙШАЯ КОНТРОЛЬНАЯ"
+        android:textColor="#FFB16B"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:maxLines="2"
+        android:visibility="gone" />
+</LinearLayout>
