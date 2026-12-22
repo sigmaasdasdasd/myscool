@@ -147,8 +147,12 @@ object DiaryReminders {
         }.sortedBy { it.optString("time") }
 
         val homework = data.optJSONArray("hw") ?: JSONArray()
-        val prepTasks = (0 until homework.length()).mapNotNull { index ->
-            homework.optJSONObject(index)?.takeIf {
+        val extras = runCatching { JSONObject(prefs.getString("extras", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        val customHomework = extras.optJSONArray("customHw") ?: JSONArray()
+        val homeworkItems = (0 until homework.length()).mapNotNull { homework.optJSONObject(it) } +
+            (0 until customHomework.length()).mapNotNull { customHomework.optJSONObject(it) }
+        val prepTasks = homeworkItems.mapNotNull { item ->
+            item.takeIf {
                 it.optString("date") == tomorrowKey && isPreparationForAssessment(it)
             }
         }.sortedBy { it.optString("subject") }
