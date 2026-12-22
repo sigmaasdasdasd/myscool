@@ -153,6 +153,19 @@ class MainActivity : Activity() {
             .put("minutes", prefs.getInt("reminder_minutes", 10))
             .toString()
 
+        @JavascriptInterface fun controlAlertsEnabled(): Boolean = prefs.getBoolean("control_alerts_enabled", true)
+
+        @JavascriptInterface fun setControlAlerts(enabled: Boolean) {
+            prefs.edit().putBoolean("control_alerts_enabled", enabled).apply()
+            if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runOnUiThread { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4202) }
+            } else {
+                DiaryReminders.scheduleControlCheck(this@MainActivity)
+            }
+        }
+
         @JavascriptInterface fun setReminders(enabled: Boolean, minutes: Int) {
             prefs.edit()
                 .putBoolean("reminders_enabled", enabled)
@@ -570,6 +583,15 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4202) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                DiaryReminders.scheduleControlCheck(this)
+                js("toast('Уведомления о контрольных включены')")
+            } else {
+                prefs.edit().putBoolean("control_alerts_enabled", false).apply()
+                js("toast('Разреши уведомления в настройках Android')")
+            }
+        }
         if (requestCode == 4201) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 DiaryReminders.schedule(this)
@@ -783,6 +805,72 @@ object DiaryApi {
         ) candidate else ""
     }
 
+    private fun readText(obj: JSONObject, key: String): String {
+        return when (val value = obj.opt(key)) {
+            is String -> value.trim()
+            is Number, is Boolean -> value.toString()
+            is JSONObject -> value.first("name", "title", "text", "value", "description")
+            is JSONArray -> (0 until value.length()).mapNotNull { i ->
+                when (val item = value.opt(i)) {
+                    is String -> item.trim().takeIf { it.isNotEmpty() }
+                    is JSONObject -> item.first("name", "title", "text", "value")
+                        .takeIf { it.isNotEmpty() }
+                    else -> null
+                }
+            }.distinct().joinToString(" · ")
+            else -> ""
+        }.takeIf { it != "null" }.orEmpty()
+    }
+
+    private fun extractLessonTopic(event: JSONObject): String {
+        val keys = arrayOf(
+            "topic", "topic_name", "lesson_topic", "theme", "theme_name",
+            "lesson_theme", "topic_text", "lesson_content", "content_name"
+        )
+        for (key in keys) {
+            val value = readText(event, key)
+            if (value.isNotBlank()) return value
+        }
+        for (containerKey in arrayOf("lesson", "subject", "content")) {
+            val nested = event.optJSONObject(containerKey) ?: continue
+            for (key in keys) {
+                val value = readText(nested, key)
+                if (value.isNotBlank()) return value
+            }
+        }
+        val topicObject = event.optJSONObject("topic") ?: event.optJSONObject("theme")
+        if (topicObject != null) {
+            val value = topicObject.first("name", "title", "text", "description")
+            if (value.isNotBlank()) return value
+        }
+        return ""
+    }
+
+    private fun extractAssessment(event: JSONObject, marks: JSONArray): String {
+        val pattern = Regex("(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)")
+        val keys = arrayOf(
+            "assessment_type", "control_type", "control_form_name", "control_work",
+            "control_work_name", "work_type", "event_type", "type_name",
+            "evaluation_type", "assessment", "control"
+        )
+        for (key in keys) {
+            val value = readText(event, key)
+            if (value.isNotBlank() && pattern.containsMatchIn(value)) return value
+        }
+        for (mark in marks.objects()) {
+            val value = mark.first("control_form_name", "control_type", "assessment_type", "work_type")
+            if (value.isNotBlank() && pattern.containsMatchIn(value)) return value
+        }
+        for (key in arrayOf("title", "name", "event_name", "description")) {
+            val value = readText(event, key)
+            if (value.isNotBlank() && pattern.containsMatchIn(value)) return value
+        }
+        if (event.optBoolean("is_control", false) || event.optBoolean("control_work", false)) {
+            return "Контрольная работа"
+        }
+        return ""
+    }
+
     fun sync(ctx: Context): Result<JSONObject> = runCatching {
         val p = prefs(ctx)
         val token = p.getString("token", "").orEmpty()
@@ -882,6 +970,7 @@ object DiaryApi {
                         val teacher = ev.first("teacher_name", "author_name")
                             .ifEmpty { ev.optJSONObject("teacher")?.first("full_name", "name").orEmpty() }
                         val inlineHw = extractEventHomework(ev.opt("homework"))
+                        val topic = extractLessonTopic(ev)
 
                         val inlineMarks = JSONArray()
                         for (mark in ev.optJSONArray("marks").objects()) {
@@ -892,10 +981,14 @@ object DiaryApi {
                                         .put("value", value)
                                         .put("weight", mark.optInt("weight", 1).coerceAtLeast(1))
                                         .put("comment", mark.first("comment"))
+                                        .put("control", mark.first("control_form_name", "control_type"))
                                         .put("is_point", mark.optBoolean("is_point", false))
                                 )
                             }
                         }
+
+                        val assessment = extractAssessment(ev, ev.optJSONArray("marks") ?: JSONArray())
+                        val isControl = assessment.isNotBlank()
 
                         if (subject.isNotEmpty() && date.isNotEmpty()) {
                             lessonsList.add(
@@ -906,6 +999,9 @@ object DiaryApi {
                                     .put("subject", subject)
                                     .put("room", room)
                                     .put("teacher", teacher)
+                                    .put("topic", topic)
+                                    .put("assessment", assessment)
+                                    .put("is_control", isControl)
                                     .put("hw", inlineHw)
                                     .put("marks", inlineMarks)
                             )
