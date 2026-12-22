@@ -202,6 +202,46 @@ class MainActivity : Activity() {
             AssistantSecretStore.save(this@MainActivity, "")
         }
 
+        @JavascriptInterface fun saveGeminiKey(key: String): Boolean {
+            val value = key.trim()
+            if (value.isBlank()) return false
+            return runCatching {
+                AssistantSecretStore.save(this@MainActivity, value)
+                val oldModel = prefs.getString("assistant_model", "").orEmpty()
+                prefs.edit()
+                    .putString("assistant_endpoint", "https://generativelanguage.googleapis.com/v1beta")
+                    .putString(
+                        "assistant_model",
+                        if (oldModel.isBlank() || oldModel == "gpt-4o-mini") "gemini-3.5-flash-lite" else oldModel
+                    )
+                    .apply()
+                true
+            }.getOrDefault(false)
+        }
+
+        @JavascriptInterface fun saveGeminiModel(model: String): Boolean {
+            val value = model.trim()
+            if (!value.matches(Regex("^[A-Za-z0-9._-]+$"))) return false
+            return runCatching {
+                prefs.edit().putString("assistant_model", value)
+                    .putString("assistant_endpoint", "https://generativelanguage.googleapis.com/v1beta")
+                    .apply()
+                true
+            }.getOrDefault(false)
+        }
+
+        @JavascriptInterface fun fetchGeminiModels() {
+            thread {
+                val result = runCatching { StudyAssistantApi.listModels(this@MainActivity) }
+                if (result.isSuccess) {
+                    js("if(window.onGeminiModelsResponse)window.onGeminiModelsResponse(${JSONObject.quote(result.getOrNull().orEmpty())},false)")
+                } else {
+                    val message = result.exceptionOrNull()?.message ?: "Не удалось загрузить модели Gemini."
+                    js("if(window.onGeminiModelsResponse)window.onGeminiModelsResponse(${JSONObject.quote(message)},true)")
+                }
+            }
+        }
+
         @JavascriptInterface fun askAssistant(historyJson: String) {
             thread {
                 val result = runCatching { StudyAssistantApi.ask(this@MainActivity, historyJson) }
