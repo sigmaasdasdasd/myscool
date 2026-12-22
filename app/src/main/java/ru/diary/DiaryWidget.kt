@@ -443,7 +443,7 @@ class DiaryWidget : AppWidgetProvider() {
                     when (tab) {
                         "hw" -> "Домашних заданий нет — отдыхаем!"
                         "marks" -> "Новых оценок пока нет"
-                        else -> "Нажмите, чтобы войти или включить демо"
+                        else -> if (upcomingDate == todayStr && (currentIdx >= 0 || nextTodayIdx >= 0)) "После следующего урока больше занятий нет" else "Нажмите, чтобы войти или включить демо"
                     }
                 )
             } else {
