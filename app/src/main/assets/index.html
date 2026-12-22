@@ -486,24 +486,35 @@
 
   function calcStats(marks){
     var sum = 0, wsum = 0, counts = {5:0,4:0,3:0,2:0}, bySubj = {}, numeric = [];
-    for (var i = 0; i < marks.length; i++) {
-      var m = marks[i];
-      var sub = m.subject || 'Предмет';
+    var ordered = (marks || []).slice().sort(function(a, b){
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    });
+    ordered.forEach(function(m){
+      var sub = String(m.subject || 'Предмет');
       if (!bySubj[sub]) bySubj[sub] = {subject:sub, marks:[], sum:0, w:0};
       bySubj[sub].marks.push(m);
-      var v = parseInt(m.value, 10);
-      var isNum = !m.is_point && !isNaN(v) && v >= 1 && v <= 5 && String(m.value).trim().length === 1;
-      if (isNum) {
-        var w = Math.max(1, parseInt(m.weight || 1, 10));
-        sum += v * w; wsum += w;
-        bySubj[sub].sum += v * w; bySubj[sub].w += w;
-        if (v >= 5) counts[5]++; else if (v === 4) counts[4]++; else if (v === 3) counts[3]++; else counts[2]++;
+
+      var value = String(m.value == null ? '' : m.value).trim();
+      var v = (!m.is_point && /^[1-5]$/.test(value)) ? Number(value) : NaN;
+      if (!Number.isNaN(v)) {
+        var rawWeight = Number(m.weight);
+        var w = (Number.isFinite(rawWeight) && rawWeight > 0) ? rawWeight : 1;
+        sum += v * w;
+        wsum += w;
+        bySubj[sub].sum += v * w;
+        bySubj[sub].w += w;
+        if (v === 5) counts[5]++;
+        else if (v === 4) counts[4]++;
+        else if (v === 3) counts[3]++;
+        else counts[2]++;
         numeric.push(v);
       }
-    }
+    });
+
     var streak = 0;
     for (var j = 0; j < numeric.length; j++) {
-      if (numeric[j] >= 4) streak++; else break;
+      if (numeric[j] >= 4) streak++;
+      else break;
     }
     return {
       gpa: wsum ? sum / wsum : 0,
@@ -736,10 +747,13 @@
     return out;
   }
 
-  function neededFor(sum, w, target){
-    if (!w) return 0;
-    if (sum / w >= target - 1e-9) return 0;
-    return Math.ceil(((target * w - sum) / (5 - target)) - 1e-9);
+  function neededFor(sum, w, target, gradeWeight){
+    var weight = Number(gradeWeight || 1);
+    if (!Number.isFinite(weight) || weight <= 0) weight = 1;
+    if (w > 0 && sum / w >= target - 1e-9) return 0;
+    var improvement = weight * (5 - target);
+    if (improvement <= 0) return 0;
+    return Math.max(1, Math.ceil(((target * w - sum) / improvement) - 1e-9));
   }
 
   function renderMarks(){
@@ -780,12 +794,15 @@
         return '<span class="mark-pill '+gradeClass(m.is_point?'•':m.value)+'">'+esc(m.is_point?'•':m.value)+sup+'</span>';
       }).join('');
       var target = s.gpa < 2.5 ? 2.5 : s.gpa < 3.5 ? 3.5 : s.gpa < 4.5 ? 4.5 : 5;
-      var need = target <= 4.5 ? neededFor(s.sum, s.w, target) : 0;
-      var hint = target === 5
-        ? 'Отличный результат — держим планку!'
-        : 'До '+(target+0.5).toFixed(0)+' ('+target.toFixed(1)+'): нужно пятёрок — '+need;
-      var barPct = Math.max(4, Math.min(100, ((s.gpa - 2) / 3) * 100));
-      out += '<div class="subj-card" data-sim="'+esc(s.subject)+'">'
+      var need = s.w > 0 && target <= 4.5 ? neededFor(s.sum, s.w, target, 1) : 0;
+      var hint = s.w <= 0
+        ? 'Пока нет числовых оценок'
+        : target === 5
+          ? 'Средний балл уже соответствует пятёрке'
+          : 'До '+(target+0.5).toFixed(0)+' ('+target.toFixed(1)+'): нужно пятёрок — '+need;
+      var barPct = s.w > 0 ? Math.max(4, Math.min(100, ((s.gpa - 2) / 3) * 100)) : 0;
+      var simAttr = s.w > 0 ? ' data-sim="'+esc(s.subject)+'"' : '';
+      out += '<div class="subj-card"'+simAttr+'>'
         + '<div class="subj-head"><div class="subj-name">'+esc(s.subject)+'</div>'
         + '<div class="subj-gpa mono">'+(s.w?s.gpa.toFixed(2):'—')+'</div></div>'
         + '<div class="marks-row">'+pills+'</div>'
@@ -800,7 +817,10 @@
     var d = state.data;
     var hasTok = hasBridge ? App.hasToken() : false;
     var upd = d.updated_at ? new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '—';
-    var diag = hasBridge ? JSON.parse(App.diagnostics()) : {baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
+    var diag = {baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
+    if (hasBridge) {
+      try { diag = JSON.parse(App.diagnostics()); } catch (e) {}
+    }
 
     var childrenHtml = '';
     if (d.children && d.children.length > 1) {
@@ -812,7 +832,7 @@
     }
 
     return '<div class="ticket"><div class="ticket-top">'
-      + '<div class="ticket-meta"><span class="pill '+(hasTok?'pill-lime':'pill-dark')+'">'+(hasTok?'● ПОДКЛЮЧЕНО':d.is_demo?'● ДЕМО-РЕЖИМ':'● ГОСТЬ')+'</span>'
+      + '<div class="ticket-meta"><span class="pill '+((d.is_demo || hasTok)?'pill-lime':'pill-dark')+'">'+(d.is_demo?'● ДЕМО-РЕЖИМ':hasTok?'● ПОДКЛЮЧЕНО':'● ГОСТЬ')+'</span>'
       + '<span class="ticket-time mono">синхр. '+upd+'</span></div>'
       + '<h1 class="hero-subject" style="font-size:24px">'+esc(d.name || 'Не авторизован')+'</h1>'
       + '<div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div>'
@@ -856,7 +876,7 @@
     var baseGpa = sub.w ? sub.sum / sub.w : 0;
     var diff = gpa - baseGpa;
     var target = gpa < 2.5 ? 2.5 : gpa < 3.5 ? 3.5 : gpa < 4.5 ? 4.5 : 5;
-    var need = target <= 4.5 ? neededFor(sum, w, target) : 0;
+    var need = target <= 4.5 ? neededFor(sum, w, target, state.simWeight) : 0;
 
     var qHtml = state.simQueue.length
       ? state.simQueue.map(function(it, i){
@@ -874,7 +894,9 @@
       + (state.simQueue.length ? '<div class="mono" style="font-size:14px;font-weight:900;color:'+(diff>=0?'var(--accent)':'var(--coral)')+'">'+(diff>=0?'+':'')+diff.toFixed(2)+'</div>' : '')
       + '</div>'
       + '<div style="font-size:12px;color:var(--muted);margin-bottom:12px">'
-      + (target===5 ? 'Максимум! Выходит пятёрка.' : 'До оценки '+(target+0.5).toFixed(0)+' ('+target.toFixed(1)+') нужно ещё пятёрок (×1): <b>'+need+'</b>')
+      + (target===5
+          ? 'Средний балл уже соответствует пятёрке.'
+          : 'До оценки '+(target+0.5).toFixed(0)+' ('+target.toFixed(1)+') нужно ещё пятёрок (×'+state.simWeight+'): <b>'+need+'</b>')
       + '</div>'
       + '<div class="chips-row" style="margin-bottom:6px">'
       + [1,2,3].map(function(wt){
@@ -992,15 +1014,18 @@
       else if (a === 'theme') toggleTheme();
       else if (a === 'demo') {
         var demo = buildDemo();
-        if (hasBridge) { toast('Демо включено (проверка дизайна)'); localStorage.setItem('diary_demo_active','1'); }
-        localStorage.setItem('diary_data', JSON.stringify(demo));
-        // Подмена для отображения без потери токена
         state.data = demo;
-        var v = document.getElementById('view');
-        state.tab = 'today'; state.day = todayIso();
-        document.getElementById('demoTag').textContent = 'DEMO';
-        v.innerHTML = renderToday();
-        document.querySelectorAll('.dock-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-tab')==='today'); });
+        state.tab = 'today';
+        state.day = todayIso();
+        state.simSubject = null;
+        if (hasBridge) {
+          App.saveData(JSON.stringify(demo));
+          toast('Демо-данные сохранены');
+        } else {
+          localStorage.setItem('diary_data', JSON.stringify(demo));
+        }
+        render();
+        window.scrollTo(0, 0);
       }
       else if (a === 'logout') { if (hasBridge) App.logout(); else { localStorage.removeItem('diary_data'); render(); } }
       else if (a === 'diag') { state.showDiag = !state.showDiag; render(); }
