@@ -36,6 +36,30 @@
         </receiver>
 
         <receiver
+            android:name=".NextLessonWidgetProvider"
+            android:label="Следующий урок"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_next" />
+        </receiver>
+
+        <receiver
+            android:name=".HomeworkWidgetProvider"
+            android:label="Домашние задания"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_homework" />
+        </receiver>
+
+        <receiver
             android:name=".LessonReminderReceiver"
             android:exported="false" />
         <receiver
