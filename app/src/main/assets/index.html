@@ -1,48 +1,1435 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Дневник</title>
 <style>
-:root{--a:#fff;--bg:#0b0c10;--r:17px}
-body{margin:0;font:15px sans-serif;color:#eceef3;background:var(--bg) radial-gradient(#ffffff14 1px,transparent 1.5px) 0 0/22px 22px}
-header,nav{position:fixed;left:0;right:0;display:flex;align-items:center;background:#111218f5}
-header{top:0;padding:10px 14px;gap:10px}nav{bottom:0}
-main{padding:76px 14px 76px}
-.av{width:42px;height:42px;border-radius:50%;background:#353845;display:grid;place-items:center;font-weight:700}
-button{font:inherit;color:inherit;background:none;border:0;padding:8px;transition:transform .1s}
-button:active{transform:scale(.94);background:#ffffff14}
-nav button{flex:1;font-size:11px;color:#878b96;padding:16px 0}nav .on{color:var(--a);font-weight:700}
-.c{background:#1d1e23f0;border:1px solid #ffffff17;border-radius:var(--r);padding:14px;margin-bottom:10px}
-.c small{color:#9599a5;display:block}.btn{border:1px solid var(--a);border-radius:12px;margin:4px 0;width:100%}
-h3{margin:14px 4px 8px}#dot{position:relative}#dot:after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:4px;background:#ff4d5a}
-#t{position:fixed;bottom:70px;left:14px;right:14px;text-align:center}input,select{width:100%;margin:6px 0 12px;height:36px}
+  :root {
+    --bg: #0d0e12;
+    --dot: #1f222a;
+    --card: #15171d;
+    --card2: #1c1f27;
+    --line: #272b35;
+    --ink: #f4f1ea;
+    --muted: #8c92a0;
+    --hero: #f4f1ea;
+    --hero-ink: #111216;
+    --hero-muted: #66635c;
+    --hero-line: #dad4c7;
+    --accent: #c8ff00;
+    --accent-ink: #0d0e12;
+    --coral: #ff5a3c;
+    --blue: #4d8bff;
+    --amber: #ffb321;
+    --dock: rgba(20, 22, 28, 0.90);
+    --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  body.chalk {
+    --bg: #f2eee6;
+    --dot: #dcd5c8;
+    --card: #ffffff;
+    --card2: #eae5da;
+    --line: #dbd4c6;
+    --ink: #14161b;
+    --muted: #6d6a62;
+    --hero: #14161b;
+    --hero-ink: #f4f1ea;
+    --hero-muted: #9aa0ad;
+    --hero-line: #2b2f3a;
+    --accent: #c8ff00;
+    --accent-ink: #0d0e12;
+    --dock: rgba(20, 22, 27, 0.94);
+    --shadow: 0 14px 30px rgba(20, 22, 27, 0.14);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body {
+    min-height: 100vh;
+    background-image: radial-gradient(var(--dot) 1.15px, transparent 1.15px);
+    background-size: 18px 18px;
+    padding: 14px 14px 104px;
+    transition: background-color .25s ease, color .25s ease;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+  /* Шапка */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-mark { font-weight: 900; font-size: 16px; letter-spacing: .06em; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .live-dot.off { background: var(--coral); box-shadow: 0 0 8px var(--coral); }
+  .top-actions { display: flex; align-items: center; gap: 7px; }
+  .icon-btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    height: 36px; min-width: 36px; border-radius: 999px; display: inline-flex;
+    align-items: center; justify-content: center; padding: 0 11px;
+    font-size: 13px; font-weight: 700; cursor: pointer; transition: transform .15s;
+  }
+  .icon-btn:active { transform: scale(.93); }
+  .spin { animation: spin .75s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Посадочный талон (Hero Ticket) */
+  .ticket {
+    position: relative; background: var(--hero); color: var(--hero-ink);
+    border-radius: 26px; overflow: hidden; box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .ticket-top { padding: 18px 20px 16px; }
+  .ticket-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  }
+  .pill-lime { background: var(--accent); color: var(--accent-ink); }
+  .pill-dark { background: var(--hero-ink); color: var(--hero); }
+  .pill-coral { background: var(--coral); color: #fff; }
+  .ticket-time { font-size: 12px; font-weight: 700; color: var(--hero-muted); }
+  .hero-subject { font-size: 28px; font-weight: 900; line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 6px; }
+  .hero-sub { font-size: 13px; color: var(--hero-muted); font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .room-chip {
+    background: rgba(128,128,128,.16); color: var(--hero-ink); padding: 2px 8px;
+    border-radius: 8px; font-size: 11px; font-weight: 700;
+  }
+  .progress-wrap { margin-top: 14px; }
+  .progress-track { height: 7px; border-radius: 99px; background: var(--hero-line); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: var(--hero-ink); position: relative; transition: width .4s ease; }
+  body.chalk .progress-fill { background: var(--accent); }
+  .progress-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--hero-muted); margin-top: 5px; font-weight: 600; }
+
+  .perf {
+    position: relative; height: 22px; display: flex; align-items: center;
+  }
+  .perf::before, .perf::after {
+    content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--bg);
+  }
+  .perf::before { left: -11px; }
+  .perf::after { right: -11px; }
+  .perf-line { width: 100%; border-top: 2px dashed var(--hero-line); margin: 0 14px; }
+
+  .ticket-bottom {
+    padding: 4px 20px 18px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 14px; align-items: center;
+  }
+  .gpa-ring-box { position: relative; width: 72px; height: 72px; }
+  .gpa-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .gpa-num { font-size: 17px; font-weight: 900; line-height: 1; }
+  .gpa-lbl { font-size: 8px; font-weight: 800; letter-spacing: .08em; color: var(--hero-muted); margin-top: 2px; }
+  .stat-block { border-left: 1px solid var(--hero-line); padding-left: 12px; }
+  .stat-val { font-size: 23px; font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
+  .stat-lbl { font-size: 10px; font-weight: 800; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; }
+
+  /* Лента дней */
+  .day-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 14px; scrollbar-width: none; }
+  .day-strip::-webkit-scrollbar { display: none; }
+  .day-pill {
+    flex: 0 0 50px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 9px 4px; text-align: center; cursor: pointer; transition: all .18s;
+  }
+  .day-pill.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); transform: translateY(-2px); }
+  .day-pill.today:not(.active) { border-color: var(--accent); }
+  .day-wd { font-size: 10px; font-weight: 800; text-transform: uppercase; opacity: .72; }
+  .day-num { font-size: 18px; font-weight: 900; margin: 2px 0 4px; line-height: 1; }
+  .day-dots { display: flex; justify-content: center; gap: 3px; height: 5px; }
+  .dot-mini { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+  .day-pill.active .dot-mini { background: var(--accent-ink); }
+  .dot-mini.hw { background: var(--coral); }
+
+  /* Заголовки секций */
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 10px; }
+  .sec-title { font-size: 12px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .sec-sub { font-size: 11px; color: var(--muted); font-weight: 700; }
+
+  /* Метро-таймлайн уроков */
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .lesson-row { display: grid; grid-template-columns: 50px 18px 1fr; gap: 8px; align-items: stretch; }
+  .lesson-time { text-align: right; padding-top: 14px; font-size: 12px; font-weight: 800; line-height: 1.25; }
+  .lesson-time span { display: block; font-size: 10px; color: var(--muted); font-weight: 600; }
+  .rail { position: relative; display: flex; justify-content: center; }
+  .rail::before { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--line); }
+  .lesson-row:first-child .rail::before { top: 20px; }
+  .lesson-row:last-child .rail::before { bottom: calc(100% - 22px); }
+  .node {
+    position: relative; z-index: 2; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--card2); border: 2px solid var(--muted); margin-top: 18px;
+  }
+  .lesson-row.now .node {
+    width: 14px; height: 14px; margin-top: 16px;
+    background: var(--accent); border-color: var(--accent);
+    box-shadow: 0 0 0 5px rgba(200, 255, 0, .2);
+  }
+  .lesson-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 12px 14px; margin-bottom: 10px; cursor: pointer; transition: border-color .18s;
+  }
+  .lesson-row.now .lesson-card { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(200,255,0,.22); }
+  .l-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .l-subj { font-size: 15px; font-weight: 800; line-height: 1.25; }
+  .l-badges { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+  .badge {
+    font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 8px;
+    background: var(--card2); color: var(--muted); border: 1px solid var(--line);
+  }
+  .badge-grade { border: none; color: #0d0e12; min-width: 22px; text-align: center; }
+  .g5 { background: var(--accent); color: #0d0e12 !important; }
+  .g4 { background: var(--blue); color: #fff !important; }
+  .g3 { background: var(--amber); color: #0d0e12 !important; }
+  .g2 { background: var(--coral); color: #fff !important; }
+  .gN { background: var(--card2); color: var(--muted) !important; }
+  .l-preview { font-size: 12px; color: var(--muted); margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .l-expand { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); display: none; }
+  .lesson-card.open .l-expand { display: block; }
+  .lesson-card.open .l-preview { display: none; }
+  .l-hw-box { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
+  .l-teacher { font-size: 11px; color: var(--muted); }
+
+  /* Карточки и списки */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 15px; margin-bottom: 11px;
+  }
+  .chips-row { display: flex; gap: 7px; margin-bottom: 12px; flex-wrap: wrap; }
+  .chip {
+    background: var(--card); border: 1px solid var(--line); color: var(--muted);
+    padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+  /* ДЗ */
+  .hw-item {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 13px 14px; margin-bottom: 9px; cursor: pointer; transition: opacity .2s;
+  }
+  .hw-item.urgent { border-left: 4px solid var(--coral); }
+  .hw-item.done { opacity: .5; }
+  .check {
+    flex: 0 0 24px; height: 24px; border-radius: 8px; border: 2px solid var(--line);
+    display: flex; align-items: center; justify-content: center; margin-top: 1px;
+    font-size: 14px; font-weight: 900; color: var(--accent-ink); transition: all .15s;
+  }
+  .hw-item.done .check { background: var(--accent); border-color: var(--accent); }
+  .hw-body { flex: 1; min-width: 0; }
+  .hw-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .hw-subj { font-size: 13px; font-weight: 900; }
+  .hw-date { font-size: 11px; font-weight: 800; color: var(--muted); }
+  .hw-text { font-size: 13px; line-height: 1.45; word-break: break-word; }
+  .hw-item.done .hw-text { text-decoration: line-through; }
+
+  /* Оценки и аналитика */
+  .dist-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; gap: 3px; margin: 12px 0 8px; }
+  .dist-legend { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .subj-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    padding: 14px; margin-bottom: 10px; cursor: pointer;
+  }
+  .subj-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; }
+  .subj-name { font-size: 15px; font-weight: 900; }
+  .subj-gpa { font-size: 18px; font-weight: 900; }
+  .marks-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .mark-pill {
+    position: relative; min-width: 28px; height: 28px; padding: 0 7px; border-radius: 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900;
+  }
+  .mark-pill sup { font-size: 8px; margin-left: 1px; opacity: .85; }
+  .target-track { height: 5px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+  .target-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+  .target-hint { font-size: 11px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+
+  /* Кнопки */
+  .btn {
+    width: 100%; border: none; border-radius: 16px; padding: 14px 16px;
+    font-size: 14px; font-weight: 900; cursor: pointer; letter-spacing: .01em;
+    transition: transform .15s; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-ghost { background: var(--card2); color: var(--ink); border: 1px solid var(--line); }
+  .btn-danger { background: rgba(255,90,60,.14); color: var(--coral); border: 1px solid rgba(255,90,60,.3); }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+
+  /* Нижняя капсульная панель */
+  .dock {
+    position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 40;
+    background: var(--dock); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 6px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    box-shadow: 0 16px 38px rgba(0,0,0,.42);
+  }
+  .dock-btn {
+    position: relative; border: none; background: transparent; color: #9aa0ad;
+    border-radius: 999px; padding: 10px 6px; font-size: 11px; font-weight: 800;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: all .2s;
+  }
+  .dock-btn .ic { font-size: 16px; line-height: 1; }
+  .dock-btn.active { background: var(--accent); color: var(--accent-ink); }
+  .dock-badge {
+    position: absolute; top: 5px; right: 16%; background: var(--coral); color: #fff;
+    font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 999px;
+  }
+
+  /* Нижний лист — Симулятор оценок */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.64); z-index: 60;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .backdrop.show { display: flex; }
+  .sheet {
+    width: 100%; max-width: 520px; background: var(--card); border-top: 1px solid var(--line);
+    border-radius: 28px 28px 0 0; padding: 16px 18px 28px;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .sheet-grab { width: 42px; height: 4px; background: var(--line); border-radius: 99px; margin: 0 auto 14px; }
+  .sim-big { font-size: 46px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; }
+  .sim-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .sim-btn {
+    border: none; border-radius: 14px; padding: 12px 0; font-size: 17px; font-weight: 900; cursor: pointer;
+  }
+  .sim-queue { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; margin: 10px 0; }
+  .sim-chip {
+    border: 1.5px dashed var(--accent); background: rgba(200,255,0,.1); color: var(--ink);
+    padding: 5px 10px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+
+  /* Пустое состояние и тост */
+  .empty { text-align: center; padding: 28px 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .empty b { display: block; font-size: 16px; color: var(--ink); margin-bottom: 6px; }
+  .toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: var(--accent); color: var(--accent-ink); padding: 10px 16px; border-radius: 999px;
+    font-size: 12px; font-weight: 900; z-index: 99; transition: transform .25s ease;
+    box-shadow: 0 12px 26px rgba(0,0,0,.35); max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .diag-box {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px; font-size: 11px; line-height: 1.5; word-break: break-all; margin-top: 10px; color: var(--muted);
+  }
+  .hidden { display: none !important; }
 </style>
-<header><div class="av" id="av"></div><div style="flex:1"><b id="nm"></b><br><small>Ученик</small></div><button onclick="go(4)" aria-label="Настройки">⚙</button><button id="dot" onclick="go(1)" aria-label="Уведомления">🔔</button></header>
-<main id="m"></main><div id="t"></div><nav id="n"></nav>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="live-dot" id="connDot"></span>
+    <span class="brand-mark">ДНЕВНИК</span>
+    <span class="mono" style="font-size:10px;color:var(--muted)" id="demoTag"></span>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" id="themeBtn" title="Тема">◐</button>
+    <button class="icon-btn" id="syncBtn" title="Обновить"><span id="syncIcon">↻</span></button>
+  </div>
+</div>
+
+<div id="view"></div>
+
+<nav class="dock">
+  <button class="dock-btn active" data-tab="today"><span class="ic">◉</span><span>Сегодня</span></button>
+  <button class="dock-btn" data-tab="hw"><span class="ic">✓</span><span>ДЗ</span><span class="dock-badge hidden" id="hwBadge">0</span></button>
+  <button class="dock-btn" data-tab="marks"><span class="ic">▲</span><span>Оценки</span></button>
+  <button class="dock-btn" data-tab="more"><span class="ic">≡</span><span>Пульт</span></button>
+</nav>
+
+<div class="backdrop" id="simBackdrop">
+  <div class="sheet" id="simSheet"></div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
-const tabs=['Расписание','Оценки','Задания','Школа','Профиль'];
-let tab=0,s={};try{s=JSON.parse(localStorage.s||'{}')}catch(e){}
-const $=id=>document.getElementById(id);
-const esc=x=>String(x??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const card=(a,b)=>`<div class="c">${esc(a)}<small>${esc(b)}</small></div>`;
-const day=d=>d?new Date(d+'T12:00').toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'}):'';
-const groups=(list,fn)=>list.map((x,i)=>(i&&list[i-1].date==x.date?'':`<h3>${esc(day(x.date))}</h3>`)+fn(x)).join('');
-function set(k,v){s[k]=v;localStorage.s=JSON.stringify(s);render()}
-function go(i){tab=i;render();scrollTo(0,0)}
-function toast(x){$('t').innerHTML=`<div class="c">${esc(x)}</div>`;setTimeout(()=>$('t').innerHTML='',3000)}
-function render(){
- const d=window.App?JSON.parse(App.data()):{};
- const name=s.name||d.name||'Эльдар Халирахманов';
- const st=document.documentElement.style;
- st.setProperty('--a',s.a||'#ffffff');st.setProperty('--bg',s.bg||'#0b0c10');st.setProperty('--r',(s.r||17)+'px');
- $('nm').textContent=name;$('av').textContent=name.split(' ').map(w=>w[0]).join('').slice(0,2);
- $('n').innerHTML=tabs.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="go(${i})">${t}</button>`).join('');
- const L=d.lessons||[],M=d.marks||[],H=d.hw||[];
- let h='';
- if(tab==0)h=groups(L,x=>card(x.time+'  '+x.subject,x.room?'Кабинет '+x.room:''));
- if(tab==1)h=groups(M,x=>card(x.subject+': '+x.value,''));
- if(tab==2)h=groups(H,x=>card(x.subject,x.text));
- if(tab==3)h=[...new Set(L.map(x=>x.subject))].map(n=>{const v=M.filter(m=>m.subject==n).map(m=>+m.value).filter(Boolean);return card(n,v.length?'Среднее за 30 дней без весов: '+(v.reduce((a,b)=>a+b)/v.length).toFixed(2):'Оценок нет')}).join('');
- if(tab==4)h=`<div class="c"><button class="btn" onclick="App.login()">Войти в МЭШ</button><button class="btn" onclick="toast('Загружаю…');App.sync()">Обновить данные</button></div>
- <div class="c">Имя<input value="${esc(name)}" onchange="set('name',this.value)">Цвет акцента<input type="color" value="${s.a||'#ffffff'}" onchange="set('a',this.value)">Цвет фона (тёмный)<input type="color" value="${s.bg||'#0b0c10'}" onchange="set('bg',this.value)">Скругление карточек<input type="range" min="4" max="28" value="${s.r||17}" onchange="set('r',this.value)"></div>`;
- $('m').innerHTML=h||card('Пока пусто','Откройте «Профиль» и войдите в МЭШ');
-}
-render();
+(function(){
+  var hasBridge = typeof window.App !== 'undefined';
+  var state = {
+    data: {},
+    done: new Set(),
+    tab: 'today',
+    day: todayIso(),
+    hwFilter: 'todo',
+    markSort: 'gpa',
+    openLessons: new Set(),
+    simSubject: null,
+    simWeight: 1,
+    simQueue: [],
+    showDiag: false,
+    toastTimer: null
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function todayIso(){
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+  function addDays(iso, delta){
+    var p = iso.split('-');
+    var d = new Date(+p[0], +p[1]-1, +p[2] + delta);
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+  function toMin(hhmm){
+    if (!hhmm || hhmm.length < 5) return -1;
+    var p = hhmm.split(':');
+    return (+p[0])*60 + (+p[1]);
+  }
+  function nowMin(){
+    var d = new Date();
+    return d.getHours()*60 + d.getMinutes();
+  }
+  var WD = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+  var MON = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  function fmtRuShort(iso){
+    var p = iso.split('-');
+    var d = new Date(+p[0], +p[1]-1, +p[2]);
+    return WD[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()];
+  }
+  function fmtDayNum(iso){ return +iso.split('-')[2]; }
+  function fmtWd(iso){
+    var p = iso.split('-');
+    return WD[new Date(+p[0], +p[1]-1, +p[2]).getDay()];
+  }
+  function gradeClass(v){
+    var n = parseInt(v, 10);
+    if (n === 5) return 'g5';
+    if (n === 4) return 'g4';
+    if (n === 3) return 'g3';
+    if (n === 2 || n === 1) return 'g2';
+    return 'gN';
+  }
+  function loadState(){
+    try {
+      var raw = hasBridge ? App.data() : (localStorage.getItem('diary_data') || '{}');
+      state.data = JSON.parse(raw || '{}');
+    } catch(e) { state.data = {}; }
+    try {
+      var dr = hasBridge ? App.doneList() : (localStorage.getItem('diary_done') || '[]');
+      state.done = new Set(JSON.parse(dr || '[]'));
+    } catch(e) { state.done = new Set(); }
+    var theme = hasBridge ? App.theme() : (localStorage.getItem('diary_theme') || 'noir');
+    document.body.classList.toggle('chalk', theme === 'chalk');
+  }
+  function saveDone(){
+    var arr = JSON.stringify(Array.from(state.done));
+    if (hasBridge) App.saveDone(arr);
+    else localStorage.setItem('diary_done', arr);
+  }
+  function buildDemo(){
+    var t = todayIso();
+    var now = new Date();
+    var baseMin = Math.max(8*60, Math.min(13*60, now.getHours()*60 + now.getMinutes() - 18));
+    function slot(offset){
+      var s = baseMin + offset * 55;
+      var e = s + 45;
+      return [pad(Math.floor(s/60))+':'+pad(s%60), pad(Math.floor(e/60))+':'+pad(e%60)];
+    }
+    var lessons = [];
+    var schedule = [
+      ['Алгебра','304','Иванова О.П.','№ 412, 415 (а,б)'],
+      ['Физика','218','Сафин Р.М.','§ 24, решить задачу 12 на стр. 119'],
+      ['Литература','109','Морозова Е.В.','Подготовить устный анализ монолога'],
+      ['Информатика','402','Хакимов Д.А.','Дописать программу сортировки в тетради'],
+      ['Английский язык','311','Галимова А.Р.','Workbook p. 44 ex. 2–4'],
+      ['История','205','Петров С.Н.','Повторить даты 1917–1922']
+    ];
+    for (var d = -1; d <= 6; d++) {
+      var date = addDays(t, d);
+      var wd = new Date(+date.split('-')[0], +date.split('-')[1]-1, +date.split('-')[2]).getDay();
+      if (wd === 0) continue;
+      var count = wd === 6 ? 4 : 6;
+      for (var i = 0; i < count; i++) {
+        var row = schedule[(i + Math.abs(d)) % schedule.length];
+        var tm = slot(i);
+        lessons.push({
+          date: date, time: tm[0], end_time: tm[1],
+          subject: row[0], room: row[1], teacher: row[2],
+          hw: i % 2 === 0 ? row[3] : '',
+          marks: (d === 0 && i === 0) ? [{value:'5', weight:2, comment:'Контрольная'}] : []
+        });
+      }
+    }
+    var marks = [
+      {date:t, subject:'Алгебра', value:'5', weight:2, comment:'Контрольная работа', control:'К/р', is_point:false},
+      {date:addDays(t,-1), subject:'Физика', value:'4', weight:1, comment:'Ответ у доски', control:'Устный', is_point:false},
+      {date:addDays(t,-2), subject:'Информатика', value:'5', weight:2, comment:'Практикум Python', control:'Пр/р', is_point:false},
+      {date:addDays(t,-3), subject:'Английский язык', value:'5', weight:1, comment:'Аудирование', control:'Урок', is_point:false},
+      {date:addDays(t,-4), subject:'Литература', value:'4', weight:1, comment:'Сочинение', control:'Соч.', is_point:false},
+      {date:addDays(t,-5), subject:'Алгебра', value:'4', weight:1, comment:'Самостоятельная', control:'С/р', is_point:false},
+      {date:addDays(t,-6), subject:'История', value:'3', weight:1, comment:'Тест по датам', control:'Тест', is_point:false},
+      {date:addDays(t,-7), subject:'Физика', value:'5', weight:2, comment:'Лабораторная', control:'Лаб.', is_point:false},
+      {date:addDays(t,-9), subject:'Информатика', value:'5', weight:1, comment:'', control:'Урок', is_point:false},
+      {date:addDays(t,-10), subject:'История', value:'5', weight:1, comment:'Доклад', control:'Докл.', is_point:false},
+      {date:addDays(t,-12), subject:'Алгебра', value:'5', weight:1, comment:'Проверка тетради', control:'Урок', is_point:false},
+      {date:addDays(t,-14), subject:'Английский язык', value:'4', weight:2, comment:'Dictation', control:'К/р', is_point:false}
+    ];
+    var hw = [
+      {id:'d1', date:addDays(t,1), subject:'Физика', text:'§ 24, решить задачи 12 и 14, выписать формулы в карточку'},
+      {id:'d2', date:addDays(t,1), subject:'Алгебра', text:'№ 412, 415 (а,б) — оформить с графиками'},
+      {id:'d3', date:addDays(t,2), subject:'Литература', text:'Выучить отрывок (16 строк) и подготовить тезисы'},
+      {id:'d4', date:addDays(t,3), subject:'Информатика', text:'Реализовать бинарный поиск и посчитать сложность'},
+      {id:'d5', date:addDays(t,4), subject:'Английский язык', text:'Workbook p. 44 ex. 2–4, выучить слова модуля 5'}
+    ];
+    return {
+      updated_at: Date.now(),
+      is_demo: true,
+      name: 'Амир Галиев',
+      role: 'student',
+      child_idx: 0,
+      children: [{id:'1', name:'Амир Галиев', class_name:'9А'}],
+      lessons: lessons, marks: marks, hw: hw
+    };
+  }
+
+  function calcStats(marks){
+    var sum = 0, wsum = 0, counts = {5:0,4:0,3:0,2:0}, bySubj = {}, numeric = [];
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      var sub = m.subject || 'Предмет';
+      if (!bySubj[sub]) bySubj[sub] = {subject:sub, marks:[], sum:0, w:0};
+      bySubj[sub].marks.push(m);
+      var v = parseInt(m.value, 10);
+      var isNum = !m.is_point && !isNaN(v) && v >= 1 && v <= 5 && String(m.value).trim().length === 1;
+      if (isNum) {
+        var w = Math.max(1, parseInt(m.weight || 1, 10));
+        sum += v * w; wsum += w;
+        bySubj[sub].sum += v * w; bySubj[sub].w += w;
+        if (v >= 5) counts[5]++; else if (v === 4) counts[4]++; else if (v === 3) counts[3]++; else counts[2]++;
+        numeric.push(v);
+      }
+    }
+    var streak = 0;
+    for (var j = 0; j < numeric.length; j++) {
+      if (numeric[j] >= 4) streak++; else break;
+    }
+    return {
+      gpa: wsum ? sum / wsum : 0,
+      totalW: wsum,
+      totalCount: numeric.length,
+      counts: counts,
+      streak: streak,
+      numeric: numeric,
+      subjects: Object.keys(bySubj).map(function(k){
+        var o = bySubj[k];
+        o.gpa = o.w ? o.sum / o.w : 0;
+        return o;
+      })
+    };
+  }
+
+  function svgGpaRing(gpa, hasData){
+    var r = 29, c = 2 * Math.PI * r;
+    var frac = hasData ? Math.max(0.06, Math.min(1, (gpa - 2) / 3)) : 0;
+    var dash = (c * frac).toFixed(1);
+    return '<div class="gpa-ring-box">'
+      + '<svg width="72" height="72" viewBox="0 0 72 72" style="transform:rotate(-90deg)">'
+      + '<circle cx="36" cy="36" r="'+r+'" fill="none" stroke="var(--hero-line)" stroke-width="7"/>'
+      + (hasData ? '<circle cx="36" cy="36" r="'+r+'" fill="none" stroke="'+(gpa>=4.5?'var(--accent)':'var(--hero-ink)')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+dash+' '+c.toFixed(1)+'"/>' : '')
+      + '</svg>'
+      + '<div class="gpa-center"><div class="gpa-num mono">'+(hasData?gpa.toFixed(2):'—')+'</div><div class="gpa-lbl">БАЛЛ</div></div></div>';
+  }
+
+  function svgSpark(nums){
+    if (!nums.length) return '';
+    var pts = nums.slice(0, 12).reverse();
+    var w = 320, h = 64, padX = 14, padY = 12;
+    var step = pts.length > 1 ? (w - padX*2) / (pts.length - 1) : 0;
+    var coords = pts.map(function(v, i){
+      var x = padX + i * step;
+      var y = h - padY - ((v - 2) / 3) * (h - padY*2);
+      return [x, y, v];
+    });
+    var path = coords.map(function(p, i){ return (i?'L':'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    var dots = coords.map(function(p){
+      var col = p[2]>=5 ? 'var(--accent)' : p[2]===4 ? 'var(--blue)' : p[2]===3 ? 'var(--amber)' : 'var(--coral)';
+      return '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4.5" fill="'+col+'" stroke="var(--card)" stroke-width="2"/>';
+    }).join('');
+    return '<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="64" style="display:block;margin-top:8px">'
+      + '<path d="'+path+'" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
+      + dots + '</svg>';
+  }
+
+  function renderToday(){
+    var d = state.data;
+    var lessons = d.lessons || [];
+    var marks = d.marks || [];
+    var hw = (d.hw || []).filter(function(h){ return !state.done.has(h.id); });
+    var st = calcStats(marks);
+    var t = todayIso();
+    var nm = nowMin();
+
+    // Определяем живой статус
+    var todayLessons = lessons.filter(function(l){ return l.date === t; }).sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
+    var curIdx = -1, nxtIdx = -1;
+    for (var i = 0; i < todayLessons.length; i++) {
+      var s = toMin(todayLessons[i].time);
+      var e = toMin(todayLessons[i].end_time); if (e <= s) e = s + 45;
+      if (s >= 0 && nm >= s && nm < e) { curIdx = i; break; }
+      if (nxtIdx < 0 && s > nm) nxtIdx = i;
+    }
+
+    var pill = '● СВОБОДНО', pillCls = 'pill-dark', title = 'Уроков нет', sub = 'Можно передохнуть', timeRight = fmtRuShort(t), progHtml = '';
+    if (!lessons.length && !marks.length) {
+      var welcome = '<div class="ticket">'
+        + '<div class="ticket-top">'
+        + '<div class="ticket-meta"><span class="pill pill-lime">● ГОТОВ К ЗАПУСКУ</span><span class="ticket-time mono">EDURB</span></div>'
+        + '<h1 class="hero-subject">Твой новый<br>дневник.</h1>'
+        + '<div class="hero-sub">dnevnik.edurb.ru · ЕСИА · живой виджет</div>'
+        + '</div><div class="perf"><div class="perf-line"></div></div>'
+        + '<div style="padding:4px 20px 20px">'
+        + '<button class="btn btn-primary" data-act="login">Войти через Госуслуги →</button>'
+        + '<div style="height:8px"></div>'
+        + '<button class="btn btn-ghost" style="background:transparent;color:var(--hero-ink);border-color:var(--hero-line)" data-act="demo">Посмотреть демо-режим</button>'
+        + '</div></div>'
+        + '<div class="empty"><b>Совет</b>После входа уроки, оценки и домашка загрузятся автоматически и появятся на виджете рабочего стола.</div>';
+      return welcome;
+    }
+
+    if (curIdx >= 0) {
+      var cur = todayLessons[curIdx];
+      var cs = toMin(cur.time), ce = toMin(cur.end_time); if (ce <= cs) ce = cs + 45;
+      var pct = Math.max(0, Math.min(100, Math.round((nm - cs) / Math.max(1, ce - cs) * 100)));
+      var left = Math.max(1, ce - nm);
+      pill = '● СЕЙЧАС ИДЁТ'; pillCls = 'pill-lime';
+      title = cur.subject;
+      sub = (cur.room ? '<span class="room-chip mono">каб. '+esc(cur.room)+'</span>' : '')
+        + (curIdx + 1 < todayLessons.length ? '<span>Далее: '+esc(todayLessons[curIdx+1].subject)+'</span>' : '<span>Последний урок!</span>');
+      timeRight = esc(cur.time) + '–' + esc(cur.end_time || '');
+      progHtml = '<div class="progress-wrap"><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div>'
+        + '<div class="progress-labels mono"><span>'+pct+'% урока</span><span>осталось '+left+' мин</span></div></div>';
+    } else if (nxtIdx >= 0) {
+      var nxt = todayLessons[nxtIdx];
+      var wait = Math.max(1, toMin(nxt.time) - nm);
+      pill = curIdx === -1 && nxtIdx > 0 ? '● ПЕРЕМЕНА' : '● СЛЕДУЮЩИЙ';
+      pillCls = 'pill-lime';
+      title = nxt.subject;
+      sub = (nxt.room ? '<span class="room-chip mono">каб. '+esc(nxt.room)+'</span>' : '') + '<span>Начало через '+wait+' мин</span>';
+      timeRight = esc(nxt.time);
+    } else {
+      var nextDate = lessons.map(function(l){ return l.date; }).filter(function(dt){ return dt > t; }).sort()[0];
+      if (nextDate) {
+        var nl = lessons.filter(function(l){ return l.date === nextDate; }).sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
+        pill = nextDate === addDays(t,1) ? '● ЗАВТРА' : '● ВПЕРЕДИ';
+        pillCls = 'pill-dark';
+        title = nl[0].subject;
+        sub = '<span class="room-chip mono">'+nl.length+' ур.</span><span>Первый звонок в '+esc(nl[0].time)+'</span>';
+        timeRight = fmtRuShort(nextDate);
+      }
+    }
+
+    var ticket = '<div class="ticket"><div class="ticket-top">'
+      + '<div class="ticket-meta"><span class="pill '+pillCls+'">'+pill+'</span><span class="ticket-time mono">'+timeRight+'</span></div>'
+      + '<h1 class="hero-subject">'+esc(title)+'</h1>'
+      + '<div class="hero-sub">'+sub+'</div>'
+      + progHtml
+      + '</div><div class="perf"><div class="perf-line"></div></div>'
+      + '<div class="ticket-bottom">'
+      + svgGpaRing(st.gpa, st.totalW > 0)
+      + '<div class="stat-block"><div class="stat-val mono">'+hw.length+'</div><div class="stat-lbl">ДЗ осталось</div></div>'
+      + '<div class="stat-block"><div class="stat-val mono">'+st.streak+(st.streak>=3?'🔥':'')+'</div><div class="stat-lbl">Серия 4–5</div></div>'
+      + '</div></div>';
+
+    // Лента дней (-1 .. +12)
+    var dayMap = {}, hwMap = {};
+    lessons.forEach(function(l){ dayMap[l.date] = (dayMap[l.date]||0) + 1; });
+    hw.forEach(function(h){ hwMap[h.date] = (hwMap[h.date]||0) + 1; });
+
+    var strip = '<div class="day-strip">';
+    for (var k = -1; k <= 12; k++) {
+      var di = addDays(t, k);
+      var cnt = dayMap[di] || 0;
+      var hcnt = hwMap[di] || 0;
+      var dots = '';
+      if (cnt > 0) dots += '<span class="dot-mini"></span>';
+      if (cnt > 4) dots += '<span class="dot-mini"></span>';
+      if (hcnt > 0) dots += '<span class="dot-mini hw"></span>';
+      strip += '<div class="day-pill'+(di===state.day?' active':'')+(di===t?' today':'')+'" data-day="'+di+'">'
+        + '<div class="day-wd">'+fmtWd(di)+'</div>'
+        + '<div class="day-num mono">'+fmtDayNum(di)+'</div>'
+        + '<div class="day-dots">'+dots+'</div></div>';
+    }
+    strip += '</div>';
+
+    // Метро-таймлайн выбранного дня
+    var dayLessons = lessons.filter(function(l){ return l.date === state.day; })
+      .sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
+    var out = ticket + strip
+      + '<div class="sec-head"><span class="sec-title">'+esc(fmtRuShort(state.day))+'</span>'
+      + '<span class="sec-sub mono">'+dayLessons.length+' уроков</span></div>';
+
+    if (!dayLessons.length) {
+      return out + '<div class="card empty"><b>Выходной</b>На этот день уроков в расписании нет.</div>';
+    }
+
+    out += '<div class="timeline">';
+    dayLessons.forEach(function(l, idx){
+      var isNow = state.day === t && idx === curIdx;
+      var key = l.date + '_' + idx;
+      var isOpen = state.openLessons.has(key);
+      var markBadges = (l.marks || []).map(function(m){
+        return '<span class="badge badge-grade '+gradeClass(m.value)+'">'+esc(m.value)+'</span>';
+      }).join('');
+      var roomBadge = l.room ? '<span class="badge mono">к.'+esc(l.room)+'</span>' : '';
+      var hasDetails = !!(l.hw || l.teacher);
+      out += '<div class="lesson-row'+(isNow?' now':'')+'">'
+        + '<div class="lesson-time mono">'+esc(l.time||'—')+'<span>'+esc(l.end_time||'')+'</span></div>'
+        + '<div class="rail"><div class="node"></div></div>'
+        + '<div class="lesson-card'+(isOpen?' open':'')+'" data-lesson="'+esc(key)+'">'
+        + '<div class="l-head"><div class="l-subj">'+esc(l.subject)+'</div>'
+        + '<div class="l-badges">'+markBadges+roomBadge+'</div></div>'
+        + (l.hw ? '<div class="l-preview">ДЗ: '+esc(l.hw)+'</div>' : '')
+        + (hasDetails ? '<div class="l-expand">'
+          + (l.hw ? '<div class="l-hw-box"><b>Задание:</b> '+esc(l.hw)+'</div>' : '<div class="l-hw-box" style="color:var(--muted)">Задание не указано</div>')
+          + (l.teacher ? '<div class="l-teacher">Преподаватель: '+esc(l.teacher)+'</div>' : '')
+          + '</div>' : '')
+        + '</div></div>';
+    });
+    out += '</div>';
+    return out;
+  }
+
+  function renderHw(){
+    var all = (state.data.hw || []).slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
+    var doneCount = all.filter(function(h){ return state.done.has(h.id); }).length;
+    var pct = all.length ? Math.round(doneCount / all.length * 100) : 0;
+
+    var out = '<div class="ticket"><div class="ticket-top" style="display:flex;align-items:center;justify-content:space-between;gap:14px">'
+      + '<div><span class="pill pill-dark" style="margin-bottom:10px">● ЗАДАНИЯ</span>'
+      + '<h1 class="hero-subject" style="font-size:24px">'+doneCount+' из '+all.length+' готово</h1>'
+      + '<div class="hero-sub">'+(all.length - doneCount === 0 ? 'Всё чисто — можно отдыхать!' : 'Осталось '+(all.length - doneCount)+' заданий')+'</div></div>'
+      + '<div class="gpa-ring-box"><svg width="72" height="72" viewBox="0 0 72 72" style="transform:rotate(-90deg)">'
+      + '<circle cx="36" cy="36" r="29" fill="none" stroke="var(--hero-line)" stroke-width="7"/>'
+      + '<circle cx="36" cy="36" r="29" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+(182.2*pct/100).toFixed(1)+' 182.2"/>'
+      + '</svg><div class="gpa-center"><div class="gpa-num mono">'+pct+'%</div><div class="gpa-lbl">ПРОГРЕСС</div></div></div>'
+      + '</div></div>';
+
+    out += '<div class="chips-row">'
+      + '<div class="chip'+(state.hwFilter==='todo'?' active':'')+'" data-hwf="todo">Осталось</div>'
+      + '<div class="chip'+(state.hwFilter==='all'?' active':'')+'" data-hwf="all">Все</div>'
+      + '<div class="chip'+(state.hwFilter==='done'?' active':'')+'" data-hwf="done">Готово</div>'
+      + '</div>';
+
+    var list = all.filter(function(h){
+      var d = state.done.has(h.id);
+      if (state.hwFilter === 'todo') return !d;
+      if (state.hwFilter === 'done') return d;
+      return true;
+    });
+    if (!list.length) return out + '<div class="card empty"><b>Пусто</b>Здесь пока нет домашних заданий.</div>';
+
+    var tomorrow = addDays(todayIso(), 1);
+    var t = todayIso();
+    list.forEach(function(h){
+      var isDone = state.done.has(h.id);
+      var isUrgent = !isDone && (h.date === t || h.date === tomorrow);
+      var dLbl = h.date === t ? 'СЕГОДНЯ' : h.date === tomorrow ? 'ЗАВТРА' : fmtRuShort(h.date);
+      out += '<div class="hw-item'+(isDone?' done':'')+(isUrgent?' urgent':'')+'" data-done="'+esc(h.id)+'">'
+        + '<div class="check">'+(isDone?'✓':'')+'</div>'
+        + '<div class="hw-body"><div class="hw-top">'
+        + '<span class="hw-subj">'+esc(h.subject)+'</span>'
+        + '<span class="hw-date mono" style="'+(isUrgent?'color:var(--coral)':'')+'">'+esc(dLbl)+'</span></div>'
+        + '<div class="hw-text">'+esc(h.text)+'</div></div></div>';
+    });
+    return out;
+  }
+
+  function neededFor(sum, w, target){
+    if (!w) return 0;
+    if (sum / w >= target - 1e-9) return 0;
+    return Math.ceil(((target * w - sum) / (5 - target)) - 1e-9);
+  }
+
+  function renderMarks(){
+    var marks = state.data.marks || [];
+    var st = calcStats(marks);
+    if (!marks.length) return '<div class="card empty"><b>Оценок пока нет</b>Когда учитель выставит оценки, здесь появится аналитика и симулятор.</div>';
+
+    var tot = Math.max(1, st.totalCount);
+    var out = '<div class="card">'
+      + '<div class="sec-head" style="margin:0 0 6px"><span class="sec-title">Общий средний балл</span><span class="sec-sub mono">'+st.totalCount+' оценок</span></div>'
+      + '<div style="display:flex;align-items:baseline;justify-content:space-between">'
+      + '<div class="mono" style="font-size:40px;font-weight:900;letter-spacing:-0.04em">'+(st.totalW?st.gpa.toFixed(2):'—')+'</div>'
+      + '<span class="pill pill-lime" style="color:#0d0e12">СЕРИЯ '+st.streak+'</span></div>'
+      + svgSpark(st.numeric)
+      + '<div class="dist-bar">'
+      + (st.counts[5] ? '<div style="flex:'+st.counts[5]+';background:var(--accent)"></div>' : '')
+      + (st.counts[4] ? '<div style="flex:'+st.counts[4]+';background:var(--blue)"></div>' : '')
+      + (st.counts[3] ? '<div style="flex:'+st.counts[3]+';background:var(--amber)"></div>' : '')
+      + (st.counts[2] ? '<div style="flex:'+st.counts[2]+';background:var(--coral)"></div>' : '')
+      + '</div>'
+      + '<div class="dist-legend mono"><span>5: '+st.counts[5]+'</span><span>4: '+st.counts[4]+'</span><span>3: '+st.counts[3]+'</span><span>2: '+st.counts[2]+'</span></div>'
+      + '</div>';
+
+    out += '<div class="sec-head"><span class="sec-title">По предметам · жми для симулятора</span></div>'
+      + '<div class="chips-row">'
+      + '<div class="chip'+(state.markSort==='gpa'?' active':'')+'" data-msort="gpa">По баллу</div>'
+      + '<div class="chip'+(state.markSort==='alpha'?' active':'')+'" data-msort="alpha">А–Я</div>'
+      + '</div>';
+
+    var subs = st.subjects.slice().sort(function(a,b){
+      if (state.markSort === 'alpha') return a.subject.localeCompare(b.subject);
+      return b.gpa - a.gpa;
+    });
+
+    subs.forEach(function(s){
+      var pills = s.marks.slice(0, 14).map(function(m){
+        var sup = (m.weight && m.weight > 1) ? '<sup>×'+m.weight+'</sup>' : '';
+        return '<span class="mark-pill '+gradeClass(m.is_point?'•':m.value)+'">'+esc(m.is_point?'•':m.value)+sup+'</span>';
+      }).join('');
+      var target = s.gpa < 2.5 ? 2.5 : s.gpa < 3.5 ? 3.5 : s.gpa < 4.5 ? 4.5 : 5;
+      var need = target <= 4.5 ? neededFor(s.sum, s.w, target) : 0;
+      var hint = target === 5
+        ? 'Отличный результат — держим планку!'
+        : 'До '+(target+0.5).toFixed(0)+' ('+target.toFixed(1)+'): нужно пятёрок — '+need;
+      var barPct = Math.max(4, Math.min(100, ((s.gpa - 2) / 3) * 100));
+      out += '<div class="subj-card" data-sim="'+esc(s.subject)+'">'
+        + '<div class="subj-head"><div class="subj-name">'+esc(s.subject)+'</div>'
+        + '<div class="subj-gpa mono">'+(s.w?s.gpa.toFixed(2):'—')+'</div></div>'
+        + '<div class="marks-row">'+pills+'</div>'
+        + '<div class="target-track"><div class="target-fill" style="width:'+barPct+'%;background:'+(s.gpa>=4.5?'var(--accent)':s.gpa>=3.5?'var(--blue)':s.gpa>=2.5?'var(--amber)':'var(--coral)')+'"></div></div>'
+        + '<div class="target-hint"><span>'+esc(hint)+'</span><span>Симулятор →</span></div>'
+        + '</div>';
+    });
+    return out;
+  }
+
+  function renderMore(){
+    var d = state.data;
+    var hasTok = hasBridge ? App.hasToken() : false;
+    var upd = d.updated_at ? new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '—';
+    var diag = hasBridge ? JSON.parse(App.diagnostics()) : {baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
+
+    var childrenHtml = '';
+    if (d.children && d.children.length > 1) {
+      childrenHtml = '<div class="sec-head" style="margin-top:14px"><span class="sec-title">Ученик</span></div><div class="chips-row">';
+      d.children.forEach(function(c, i){
+        childrenHtml += '<div class="chip'+(i===d.child_idx?' active':'')+'" data-child="'+i+'">'+esc(c.name)+'</div>';
+      });
+      childrenHtml += '</div>';
+    }
+
+    return '<div class="ticket"><div class="ticket-top">'
+      + '<div class="ticket-meta"><span class="pill '+(hasTok?'pill-lime':'pill-dark')+'">'+(hasTok?'● ПОДКЛЮЧЕНО':d.is_demo?'● ДЕМО-РЕЖИМ':'● ГОСТЬ')+'</span>'
+      + '<span class="ticket-time mono">синхр. '+upd+'</span></div>'
+      + '<h1 class="hero-subject" style="font-size:24px">'+esc(d.name || 'Не авторизован')+'</h1>'
+      + '<div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div>'
+      + '</div></div>'
+      + childrenHtml
+      + '<div class="card">'
+      + '<button class="btn btn-primary" data-act="login">Войти через Госуслуги (ЕСИА)</button>'
+      + '<div class="btn-row">'
+      + '<button class="btn btn-ghost" data-act="sync">↻ Обновить</button>'
+      + '<button class="btn btn-ghost" data-act="theme">'+(document.body.classList.contains('chalk')?'Тема NOIR':'Тема CHALK')+'</button>'
+      + '</div>'
+      + '<div class="btn-row">'
+      + '<button class="btn btn-ghost" data-act="demo">Демо-данные</button>'
+      + '<button class="btn btn-danger" data-act="logout">Выйти</button>'
+      + '</div></div>'
+      + '<div class="card">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" data-act="diag">'
+      + '<span class="sec-title" style="color:var(--ink)">Диагностика API</span>'
+      + '<span class="mono" style="font-size:12px;color:var(--muted)">'+(state.showDiag?'Скрыть ▲':'Показать ▼')+'</span></div>'
+      + (state.showDiag ? '<div class="diag-box mono">'
+        + '<div><b>Host:</b> '+esc(diag.baseUrl)+'</div>'
+        + '<div><b>Token:</b> '+esc(diag.token)+'</div>'
+        + '<div><b>Profile-Id:</b> '+esc(diag.profileId || '—')+'</div>'
+        + (diag.lastError ? '<div style="color:var(--coral);margin-top:6px"><b>Ошибка:</b> '+esc(diag.lastError)+'</div>' : '')
+        + '<div style="margin-top:8px"><b>Найденные URL:</b><br>'+esc(diag.urls || 'пока пусто').replace(/\n/g,'<br>')+'</div>'
+        + '<div style="margin-top:10px"><button class="btn btn-ghost" data-act="copydiag">Копировать лог</button></div>'
+        + '</div>' : '')
+      + '</div>';
+  }
+
+  function renderSim(){
+    var bd = document.getElementById('simBackdrop');
+    if (!state.simSubject) { bd.classList.remove('show'); return; }
+    var st = calcStats(state.data.marks || []);
+    var sub = st.subjects.find(function(s){ return s.subject === state.simSubject; });
+    if (!sub) { state.simSubject = null; bd.classList.remove('show'); return; }
+
+    var sum = sub.sum, w = sub.w;
+    state.simQueue.forEach(function(item){ sum += item.v * item.w; w += item.w; });
+    var gpa = w ? sum / w : 0;
+    var baseGpa = sub.w ? sub.sum / sub.w : 0;
+    var diff = gpa - baseGpa;
+    var target = gpa < 2.5 ? 2.5 : gpa < 3.5 ? 3.5 : gpa < 4.5 ? 4.5 : 5;
+    var need = target <= 4.5 ? neededFor(sum, w, target) : 0;
+
+    var qHtml = state.simQueue.length
+      ? state.simQueue.map(function(it, i){
+          return '<span class="sim-chip mono" data-rmsim="'+i+'">+'+it.v+(it.w>1?' ×'+it.w:'')+' ✕</span>';
+        }).join('')
+      : '<span style="font-size:12px;color:var(--muted)">Нажми оценку ниже, чтобы проверить, как изменится балл</span>';
+
+    document.getElementById('simSheet').innerHTML =
+      '<div class="sheet-grab"></div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
+      + '<div><div class="sec-title">Симулятор</div><div style="font-size:19px;font-weight:900">'+esc(sub.subject)+'</div></div>'
+      + '<button class="icon-btn" data-act="closesim">✕</button></div>'
+      + '<div style="display:flex;align-items:baseline;gap:12px;margin:8px 0">'
+      + '<div class="sim-big mono">'+gpa.toFixed(2)+'</div>'
+      + (state.simQueue.length ? '<div class="mono" style="font-size:14px;font-weight:900;color:'+(diff>=0?'var(--accent)':'var(--coral)')+'">'+(diff>=0?'+':'')+diff.toFixed(2)+'</div>' : '')
+      + '</div>'
+      + '<div style="font-size:12px;color:var(--muted);margin-bottom:12px">'
+      + (target===5 ? 'Максимум! Выходит пятёрка.' : 'До оценки '+(target+0.5).toFixed(0)+' ('+target.toFixed(1)+') нужно ещё пятёрок (×1): <b>'+need+'</b>')
+      + '</div>'
+      + '<div class="chips-row" style="margin-bottom:6px">'
+      + [1,2,3].map(function(wt){
+          return '<div class="chip'+(state.simWeight===wt?' active':'')+'" data-simw="'+wt+'">Вес ×'+wt+'</div>';
+        }).join('')
+      + '</div>'
+      + '<div class="sim-grades">'
+      + '<button class="sim-btn g5" data-addsim="5">+5</button>'
+      + '<button class="sim-btn g4" data-addsim="4">+4</button>'
+      + '<button class="sim-btn g3" data-addsim="3">+3</button>'
+      + '<button class="sim-btn g2" data-addsim="2">+2</button>'
+      + '</div>'
+      + '<div class="sim-queue">'+qHtml+'</div>'
+      + (state.simQueue.length ? '<button class="btn btn-ghost" data-act="clearsim">Сбросить добавленные</button>' : '');
+    bd.classList.add('show');
+  }
+
+  window.render = function(){
+    loadState();
+    var hasTok = hasBridge ? App.hasToken() : false;
+    var isDemo = !!state.data.is_demo;
+    document.getElementById('connDot').className = 'live-dot' + ((hasTok || isDemo) ? '' : ' off');
+    document.getElementById('demoTag').textContent = isDemo ? 'DEMO' : '';
+
+    var todoHw = (state.data.hw || []).filter(function(h){ return !state.done.has(h.id); }).length;
+    var badge = document.getElementById('hwBadge');
+    badge.textContent = todoHw;
+    badge.classList.toggle('hidden', todoHw === 0);
+
+    document.querySelectorAll('.dock-btn').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-tab') === state.tab);
+    });
+
+    var view = document.getElementById('view');
+    if (state.tab === 'today') view.innerHTML = renderToday();
+    else if (state.tab === 'hw') view.innerHTML = renderHw();
+    else if (state.tab === 'marks') view.innerHTML = renderMarks();
+    else view.innerHTML = renderMore();
+    renderSim();
+  };
+
+  window.setSyncing = function(on){
+    document.getElementById('syncIcon').classList.toggle('spin', !!on);
+  };
+
+  window.toast = function(msg){
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2600);
+  };
+
+  function toggleTheme(){
+    var next = document.body.classList.contains('chalk') ? 'noir' : 'chalk';
+    document.body.classList.toggle('chalk', next === 'chalk');
+    if (hasBridge) App.saveTheme(next); else localStorage.setItem('diary_theme', next);
+    if (state.tab === 'more') render();
+  }
+
+  function doSync(){
+    if (hasBridge) App.sync();
+    else toast('В браузере работает демо-режим');
+  }
+
+  // Делегирование кликов (безопасно для любых символов в названиях)
+  document.addEventListener('click', function(e){
+    var tabBtn = e.target.closest('.dock-btn');
+    if (tabBtn) { state.tab = tabBtn.getAttribute('data-tab'); window.scrollTo(0,0); render(); return; }
+
+    var dayEl = e.target.closest('[data-day]');
+    if (dayEl) { state.day = dayEl.getAttribute('data-day'); render(); return; }
+
+    var lessonEl = e.target.closest('[data-lesson]');
+    if (lessonEl) {
+      var k = lessonEl.getAttribute('data-lesson');
+      if (state.openLessons.has(k)) state.openLessons.delete(k); else state.openLessons.add(k);
+      lessonEl.classList.toggle('open');
+      return;
+    }
+
+    var doneEl = e.target.closest('[data-done]');
+    if (doneEl) {
+      var id = doneEl.getAttribute('data-done');
+      if (state.done.has(id)) state.done.delete(id); else state.done.add(id);
+      saveDone(); render(); return;
+    }
+
+    var hwf = e.target.closest('[data-hwf]');
+    if (hwf) { state.hwFilter = hwf.getAttribute('data-hwf'); render(); return; }
+
+    var ms = e.target.closest('[data-msort]');
+    if (ms) { state.markSort = ms.getAttribute('data-msort'); render(); return; }
+
+    var sim = e.target.closest('[data-sim]');
+    if (sim) { state.simSubject = sim.getAttribute('data-sim'); state.simQueue = []; renderSim(); return; }
+
+    var simw = e.target.closest('[data-simw]');
+    if (simw) { state.simWeight = +simw.getAttribute('data-simw'); renderSim(); return; }
+
+    var addsim = e.target.closest('[data-addsim]');
+    if (addsim) { state.simQueue.push({v:+addsim.getAttribute('data-addsim'), w:state.simWeight}); renderSim(); return; }
+
+    var rmsim = e.target.closest('[data-rmsim]');
+    if (rmsim) { state.simQueue.splice(+rmsim.getAttribute('data-rmsim'), 1); renderSim(); return; }
+
+    var child = e.target.closest('[data-child]');
+    if (child && hasBridge) { App.setChild(+child.getAttribute('data-child')); return; }
+
+    var act = e.target.closest('[data-act]');
+    if (act) {
+      var a = act.getAttribute('data-act');
+      if (a === 'login') { if (hasBridge) App.login(); else toast('Откройте в Android-приложении'); }
+      else if (a === 'sync') doSync();
+      else if (a === 'theme') toggleTheme();
+      else if (a === 'demo') {
+        var demo = buildDemo();
+        if (hasBridge) { toast('Демо включено (проверка дизайна)'); localStorage.setItem('diary_demo_active','1'); }
+        localStorage.setItem('diary_data', JSON.stringify(demo));
+        // Подмена для отображения без потери токена
+        state.data = demo;
+        var v = document.getElementById('view');
+        state.tab = 'today'; state.day = todayIso();
+        document.getElementById('demoTag').textContent = 'DEMO';
+        v.innerHTML = renderToday();
+        document.querySelectorAll('.dock-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-tab')==='today'); });
+      }
+      else if (a === 'logout') { if (hasBridge) App.logout(); else { localStorage.removeItem('diary_data'); render(); } }
+      else if (a === 'diag') { state.showDiag = !state.showDiag; render(); }
+      else if (a === 'copydiag') {
+        var txt = hasBridge ? App.diagnostics() : 'no bridge';
+        if (hasBridge) App.copyText(txt);
+        toast('Диагностика скопирована');
+      }
+      else if (a === 'closesim') { state.simSubject = null; renderSim(); }
+      else if (a === 'clearsim') { state.simQueue = []; renderSim(); }
+    }
+
+    if (e.target.id === 'simBackdrop') { state.simSubject = null; renderSim(); }
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+  document.getElementById('syncBtn').addEventListener('click', doSync);
+
+  // Живое обновление прогресс-бара каждые 30 сек
+  setInterval(function(){
+    if (state.tab === 'today' && !state.simSubject && state.data.lessons && !state.data.is_demo) render();
+  }, 30000);
+
+  render();
+})();
 </script>
+</body>
+</html>
+```
+
+> *Небольшое улучшение для `demo` режима:* если нажать «Демо-данные», а затем переключиться между вкладками внутри Android-приложения, чтобы `render()` не перезатёр демо пустым `App.data()`, можно добавить в `index.html` внутри `loadState()` одну проверку — но сейчас в `render()` перехват сработает мгновенно, если заменить первую строку `loadState()` так:
+```js
+if (localStorage.getItem('diary_demo_active') === '1' && hasBridge && App.data() === '{}') {
+  state.data = JSON.parse(localStorage.getItem('diary_data') || '{}');
+  return;
+}
+```
+> Как только вы выполните реальный вход через Госуслуги, `App.data()` станет непустым, и реальные данные автоматически заменят демо!
+
+---
+
+### 4. XML-ресурсы для виджета и `AndroidManifest.xml`
+
+#### `app/src/main/res/layout/widget_diary.xml`
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="@drawable/widget_bg"
+    android:padding="10dp"
+    android:gravity="center_vertical">
+
+    <!-- Левая часть: кремовый билет со статусом и GPA-кольцом -->
+    <LinearLayout
+        android:id="@+id/w_hero"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.40"
+        android:orientation="vertical"
+        android:background="@drawable/widget_hero_card"
+        android:padding="10dp"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:id="@+id/w_status_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill_lime"
+            android:paddingLeft="7dp"
+            android:paddingRight="7dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:text="● ДНЕВНИК"
+            android:textColor="#0D0E12"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/w_hero_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Открой\nДневник"
+            android:textColor="#111216"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/w_hero_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="dnevnik.edurb.ru"
+            android:textColor="#66635C"
+            android:textSize="9sp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <ProgressBar
+            android:id="@+id/w_hero_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginTop="5dp"
+            android:max="100"
+            android:progress="40"
+            android:progressDrawable="@drawable/widget_progress"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/w_gpa_ring"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:layout_marginTop="6dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="Средний балл" />
+    </LinearLayout>
+
+    <!-- Перфорация билета -->
+    <ImageView
+        android:layout_width="10dp"
+        android:layout_height="match_parent"
+        android:src="@drawable/widget_dashed_line"
+        android:scaleType="fitXY"
+        android:contentDescription="" />
+
+    <!-- Правая часть: переключаемые вкладки + список + спарклайн -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.60"
+        android:orientation="vertical"
+        android:paddingLeft="4dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/w_tab_lessons"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:background="@drawable/widget_tab_active"
+                android:text="УРОКИ"
+                android:textColor="#0D0E12"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_tab_hw"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="3dp"
+                android:gravity="center"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:background="@drawable/widget_tab_idle"
+                android:text="ДЗ"
+                android:textColor="#A2A8B4"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_tab_marks"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="3dp"
+                android:gravity="center"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:background="@drawable/widget_tab_idle"
+                android:text="ОЦЕНКИ"
+                android:textColor="#A2A8B4"
+                android:textSize="8sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_btn_refresh"
+                android:layout_width="24dp"
+                android:layout_height="22dp"
+                android:layout_marginLeft="4dp"
+                android:gravity="center"
+                android:background="@drawable/widget_pill_dark"
+                android:text="↻"
+                android:textColor="#C8FF00"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="3dp">
+
+            <TextView
+                android:id="@+id/w_rows_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="РАСПИСАНИЕ"
+                android:textColor="#8E95A2"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/w_updated"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="--:--"
+                android:textColor="#5E6470"
+                android:textSize="8sp"
+                android:fontFamily="monospace" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/w_empty"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="Нажмите, чтобы войти"
+            android:textColor="#8E95A2"
+            android:textSize="10sp"
+            android:visibility="gone" />
+
+        <!-- Строки 1–4 -->
+        <LinearLayout android:id="@+id/w_row_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="3dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_row_1_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#C8FF00" android:singleLine="true" />
+            <TextView android:id="@+id/w_row_1_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/w_row_1_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_row_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="3dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_row_2_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#8E95A2" android:singleLine="true" />
+            <TextView android:id="@+id/w_row_2_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/w_row_2_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_row_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="3dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_row_3_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#8E95A2" android:singleLine="true" />
+            <TextView android:id="@+id/w_row_3_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/w_row_3_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_row_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="4dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_row_4_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#8E95A2" android:singleLine="true" />
+            <TextView android:id="@+id/w_row_4_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/w_row_4_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/w_marks_chart"
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="2dp"
+            android:scaleType="fitXY"
+            android:contentDescription="Последние оценки" />
+    </LinearLayout>
+</LinearLayout>
+```
+
+#### `app/src/main/res/xml/diary_widget_info.xml`
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/widget_diary"
+    android:minWidth="270dp"
+    android:minHeight="145dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
+```
+
+#### Файлы в `app/src/main/res/drawable/`
+
+`widget_bg.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#0D0E12" />
+    <stroke android:width="1dp" android:color="#272B35" />
+    <corners android:radius="24dp" />
+</shape>
+```
+
+`widget_hero_card.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#F4F1EA" />
+    <corners android:radius="18dp" />
+</shape>
+```
+
+`widget_pill_lime.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#C8FF00" />
+    <corners android:radius="99dp" />
+</shape>
+```
+
+`widget_pill_dark.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#1C1F27" />
+    <stroke android:width="1dp" android:color="#2D323E" />
+    <corners android:radius="99dp" />
+</shape>
+```
+
+`widget_tab_active.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#C8FF00" />
+    <corners android:radius="99dp" />
+</shape>
+```
+
+`widget_tab_idle.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#181B22" />
+    <corners android:radius="99dp" />
+</shape>
+```
+
+`widget_row_bg.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#15171D" />
+    <corners android:radius="9dp" />
+</shape>
+```
+
+`widget_row_active.xml`:
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#1E2514" />
+    <stroke android:width="1dp" android:color="#C8FF00" />
+    <corners android:radius="9dp" />
+</shape>
+```
+
+`widget_progress.xml`:
+```xml
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape>
+            <corners android:radius="99dp" />
+            <solid android:color="#DAD4C7" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape>
+                <corners android:radius="99dp" />
+                <solid android:color="#111216" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
+```
+
+`widget_dashed_line.xml`:
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="120dp"
+    android:viewportWidth="10"
+    android:viewportHeight="120">
+    <path
+        android:pathData="M5,6 L5,114"
+        android:strokeWidth="1.5"
+        android:strokeColor="#2F3440"
+        android:strokeLineCap="round" />
+    <path android:fillColor="#0D0E12" android:pathData="M5,0 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#0D0E12" android:pathData="M5,120 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>
+```
+
+#### `app/src/main/AndroidManifest.xml` (обязательные части)
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+
+<application
+    android:label="Дневник"
+    android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+    android:usesCleartextTraffic="false">
+
+    <activity
+        android:name=".MainActivity"
+        android:exported="true"
+        android:configChanges="orientation|screenSize|keyboardHidden">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+    </activity>
+
+    <receiver
+        android:name=".DiaryWidget"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            <action android:name="ru.diary.WIDGET_TAB" />
+            <action android:name="ru.diary.WIDGET_REFRESH" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/diary_widget_info" />
+    </receiver>
+</application>
+```
