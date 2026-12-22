@@ -839,7 +839,7 @@ object DiaryApi {
     private fun extractLessonTopic(event: JSONObject): String {
         val keys = arrayOf(
             "topic", "topic_name", "lesson_topic", "theme", "theme_name",
-            "lesson_theme", "topic_text", "lesson_content", "content_name"
+            "lesson_theme", "topic_text", "topic_of_lesson", "theme_title", "lesson_topic_title", "topic_description", "lesson_content", "content_name"
         )
         for (key in keys) {
             val value = readText(event, key)
@@ -861,7 +861,7 @@ object DiaryApi {
     }
 
     private fun extractAssessment(event: JSONObject, marks: JSONArray): String {
-        val pattern = Regex("(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкт\\b|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)")
+        val pattern = Regex("(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкр\\b|\\bкт\\b|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)")
         val keys = arrayOf(
             "assessment_type", "control_type", "control_form_name", "control_work",
             "control_work_name", "work_type", "event_type", "type_name",
@@ -879,7 +879,7 @@ object DiaryApi {
             val value = readText(event, key)
             if (value.isNotBlank() && pattern.containsMatchIn(value)) return value
         }
-        if (event.optBoolean("is_control", false) || event.optBoolean("control_work", false)) {
+        if (event.optBoolean("is_control", false) || event.optBoolean("is_test", false) || event.optBoolean("test", false) || event.optBoolean("control_work", false)) {
             return "Контрольная работа"
         }
         return ""
