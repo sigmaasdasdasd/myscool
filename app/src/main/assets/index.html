@@ -474,6 +474,21 @@
     } catch(e) { return {enabled:false, minutes:10}; }
   }
 
+  function controlAlertsEnabled(){
+    try { return hasBridge && typeof App.controlAlertsEnabled === 'function' ? !!App.controlAlertsEnabled() : true; }
+    catch(e) { return true; }
+  }
+
+  function setControlAlerts(enabled){
+    if(hasBridge && typeof App.setControlAlerts === 'function'){
+      App.setControlAlerts(!!enabled);
+      toast(enabled ? 'Уведомления о контрольных включены' : 'Уведомления о контрольных выключены');
+    } else {
+      localStorage.setItem('diary_control_alerts', enabled ? '1' : '0');
+      toast('В браузере системные уведомления недоступны');
+    }
+  }
+
   function setReminders(enabled){
     var select = document.getElementById('reminderMinutes');
     var minutes = select ? +select.value : 10;
@@ -497,7 +512,7 @@
     var baseMin = Math.max(8*60, Math.min(13*60, now.getHours()*60 + now.getMinutes() - 18));
     function slot(offset){
       var s = baseMin + offset * 55;
-      var e = s + 45;
+      var e = s + 40;
       return [pad(Math.floor(s/60))+':'+pad(s%60), pad(Math.floor(e/60))+':'+pad(e%60)];
     }
     var lessons = [];
@@ -650,7 +665,7 @@
     var curIdx = -1, nxtIdx = -1;
     for (var i = 0; i < todayLessons.length; i++) {
       var s = toMin(todayLessons[i].time);
-      var e = toMin(todayLessons[i].end_time); if (e <= s) e = s + 45;
+      var e = toMin(todayLessons[i].end_time); if (e <= s) e = s + 40;
       if (s >= 0 && nm >= s && nm < e) { curIdx = i; break; }
       if (nxtIdx < 0 && s > nm) nxtIdx = i;
     }
@@ -740,8 +755,14 @@
     // Метро-таймлайн выбранного дня
     var dayLessons = lessons.filter(function(l){ return l.date === state.day; })
       .sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
-    var out = ticket + strip
-      + '<div class="sec-head"><span class="sec-title">'+esc(fmtRuShort(state.day))+'</span>'
+    var out = ticket + strip;
+    var upcomingTests = lessons.filter(function(l){return l.date >= t && l.date <= addDays(t,14) && (l.is_control || /контрольн|к\\s*[/\\.]\\s*р|самостоятельн|проверочн|тест|диктант|экзамен|зач[её]т/i.test(String(l.assessment||'')));}).sort(function(a,b){return String(a.date).localeCompare(String(b.date)) || String(a.time||'').localeCompare(String(b.time||''));});
+    if(upcomingTests.length){
+      out += '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Ближайшие контрольные</span><span class="sec-sub">'+upcomingTests.length+'</span></div>';
+      upcomingTests.slice(0,3).forEach(function(l){out += '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="l-head"><b>'+esc(l.subject)+'</b><span class="badge">'+esc(l.date===t?'Сегодня':fmtRuShort(l.date))+'</span></div>'+(l.topic?'<div class="l-preview" style="display:block">Тема: '+esc(l.topic)+'</div>':'')+'</div>';});
+      out += '</div>';
+    }
+    out += '<div class="sec-head"><span class="sec-title">'+esc(fmtRuShort(state.day))+'</span>'
       + '<span class="sec-sub mono">'+dayLessons.length+' уроков</span></div>';
 
     if (!dayLessons.length) {
@@ -757,16 +778,18 @@
         return '<span class="badge badge-grade '+gradeClass(m.value)+'">'+esc(m.value)+'</span>';
       }).join('');
       var roomBadge = l.room ? '<span class="badge mono">к.'+esc(l.room)+'</span>' : '';
-      var hasDetails = !!(l.hw || l.teacher);
+      var hasDetails = !!(l.hw || l.teacher || l.topic || l.assessment);
       out += '<div class="lesson-row'+(isNow?' now':'')+'">'
         + '<div class="lesson-time mono">'+esc(l.time||'—')+'<span>'+esc(l.end_time||'')+'</span></div>'
         + '<div class="rail"><div class="node"></div></div>'
         + '<div class="lesson-card'+(isOpen?' open':'')+'" data-lesson="'+esc(key)+'">'
         + '<div class="l-head"><div class="l-subj">'+esc(l.subject)+'</div>'
         + '<div class="l-badges">'+markBadges+roomBadge+'</div></div>'
-        + (l.hw ? '<div class="l-preview">ДЗ: '+esc(l.hw)+'</div>' : '')
+        + (l.topic ? '<div class="l-preview">Тема: '+esc(l.topic)+'</div>' : (l.hw ? '<div class="l-preview">ДЗ: '+esc(l.hw)+'</div>' : ''))
         + (hasDetails ? '<div class="l-expand">'
-          + (l.hw ? '<div class="l-hw-box"><b>Задание:</b> '+esc(l.hw)+'</div>' : '<div class="l-hw-box" style="color:var(--muted)">Задание не указано</div>')
+          + (l.topic ? '<div class="l-hw-box"><b>Тема урока:</b> '+esc(l.topic)+'</div>' : '')
+          + (l.assessment ? '<div class="l-teacher" style="color:var(--coral);font-weight:800">'+esc(l.assessment)+'</div>' : '')
+          + (l.hw ? '<div class="l-hw-box"><b>Задание:</b> '+esc(l.hw)+'</div>' : '')
           + (l.teacher ? '<div class="l-teacher">Преподаватель: '+esc(l.teacher)+'</div>' : '')
           + '</div>' : '')
         + '</div></div>';
@@ -925,6 +948,8 @@
     if(!selected.length)out+='<div class="card empty"><b>Занятий нет</b>На выбранный день уроки не запланированы.</div>';
     selected.forEach(function(l,i){out+='<div class="card"><div class="l-head"><div class="l-subj">'+(i+1)+'. '+esc(l.subject)+'</div><span class="badge mono">'+esc(l.time||'—')+(l.end_time?'–'+esc(l.end_time):'')+'</span></div>'
       +'<div class="hero-sub" style="margin-top:6px">'+(l.room?'Кабинет '+esc(l.room):'Кабинет не указан')+(l.teacher?' · '+esc(l.teacher):'')+'</div>'
+      +(l.topic?'<div class="l-preview" style="-webkit-line-clamp:3;margin-top:9px">Тема: '+esc(l.topic)+'</div>':'')
+      +(l.assessment?'<div class="badge" style="display:inline-block;margin-top:6px;color:var(--coral)">'+esc(l.assessment)+'</div>':'')
       +(l.hw?'<div class="l-preview" style="-webkit-line-clamp:3;margin-top:9px">ДЗ: '+esc(l.hw)+'</div>':'')+'</div>';});
     return out;
   }
@@ -1002,7 +1027,7 @@
     if(state.morePage==='calendar') return nav+renderCalendar();
     if(state.morePage==='achievements') return nav+renderAchievements();
     if(state.morePage==='ai') return nav+renderAI();
-    var cfg=reminderSettings(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
+    var cfg=reminderSettings(), controlAlerts=controlAlertsEnabled(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
     var themes=[['noir','NOIR'],['chalk','CHALK'],['ocean','OCEAN'],['violet','VIOLET']];
     var themeHtml=themes.map(function(t){return '<div class="chip'+(theme===t[0]?' active':'')+'" data-theme-choice="'+t[0]+'">'+t[1]+'</div>';}).join('');
     var childrenHtml='';
@@ -1016,6 +1041,7 @@
       + '<div class="ticket"><div class="ticket-top"><div class="ticket-meta"><span class="pill '+((d.is_demo||hasTok)?'pill-lime':'pill-dark')+'">'+(d.is_demo?'● ДЕМО-РЕЖИМ':hasTok?'● ПОДКЛЮЧЕНО':'● ГОСТЬ')+'</span><span class="ticket-time mono">синхр. '+upd+'</span></div><h1 class="hero-subject" style="font-size:24px">'+esc(d.name||'Не авторизован')+'</h1><div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div></div></div>'
       + childrenHtml
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Напоминания об уроках</span><span class="sec-sub">'+(cfg.enabled?'Включены':'Выключены')+'</span></div><div class="hero-sub" style="margin-bottom:10px">Уведомлять перед началом каждого урока.</div><select class="field full" id="reminderMinutes"><option value="5" '+(cfg.minutes===5?'selected':'')+'>За 5 минут</option><option value="10" '+(cfg.minutes===10?'selected':'')+'>За 10 минут</option><option value="15" '+(cfg.minutes===15?'selected':'')+'>За 15 минут</option><option value="30" '+(cfg.minutes===30?'selected':'')+'>За 30 минут</option></select><div class="btn-row"><button class="btn btn-primary" data-act="remind-on">Включить</button><button class="btn btn-ghost" data-act="remind-off">Выключить</button></div><div class="diag-box">Android может попросить разрешение на уведомления. Время напоминаний зависит от режима энергосбережения телефона.</div></div>'
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Контрольные на завтра</span><span class="sec-sub">14:00</span></div><div class="hero-sub" style="margin-bottom:10px">Каждый день в 14:00 приложение проверит завтрашнее расписание. Уведомление придёт только если найдётся контрольная или проверочная работа.</div><button class="btn '+(controlAlerts?'btn-primary':'btn-ghost')+'" data-act="toggle-control-alerts">'+(controlAlerts?'✓ Уведомления включены':'Включить уведомления')+'</button></div>'
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Оформление</span></div><div class="chips-row">'+themeHtml+'</div></div>'
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Виджет рабочего стола</span><span class="sec-sub">'+widgetCount+' установлено</span></div><div class="hero-sub" style="margin-bottom:10px">Показывает ближайший урок и домашние задания прямо на главном экране телефона.</div><button class="btn btn-primary" data-act="widget">＋ Добавить виджет</button></div>'
       + '<div class="card"><button class="btn btn-primary" data-act="login">Войти через Госуслуги (ЕСИА)</button><div class="btn-row"><button class="btn btn-ghost" data-act="sync">↻ Обновить</button><button class="btn btn-ghost" data-act="demo">Демо-данные</button></div><button class="btn btn-danger" style="margin-top:9px" data-act="logout">Выйти из аккаунта</button></div>'
@@ -1206,6 +1232,7 @@
       else if (a === 'addevent') {var et=(document.getElementById('eventTitle')||{}).value||'',ed=(document.getElementById('eventDate')||{}).value||state.calendarDay,en=(document.getElementById('eventNote')||{}).value||'',ey=(document.getElementById('eventType')||{}).value||'Событие';if(!et.trim()){toast('Введи название события');return;}state.extras.events.push({id:'event-'+Date.now(),date:ed,title:et.trim(),note:en.trim(),type:ey});state.calendarDay=ed;state.calendarMonth=ed.slice(0,7);state.showAddEvent=false;saveExtras();render();toast('Событие сохранено');}
       else if (a === 'remind-on') setReminders(true);
       else if (a === 'remind-off') setReminders(false);
+      else if (a === 'toggle-control-alerts') setControlAlerts(!controlAlertsEnabled());
       else if (a === 'widget') {if(hasBridge&&typeof App.pinWidget==='function')App.pinWidget();else toast('Добавление виджета доступно в Android-приложении');}
       else if (a === 'askquestion') {var question=(document.getElementById('aiQuestion')||{}).value||'';if(question.trim())openAiPrompt(question);else toast('Напиши вопрос');}
       else if (a === 'demo') {
