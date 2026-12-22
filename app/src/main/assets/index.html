@@ -415,6 +415,10 @@
     extras: {events:[], customHw:[], focusSessions:0},
     appearance: {appAccent:'#C8FF00',widgetAccent:'#C8FF00',widgetStyle:'dark',density:'normal',fontScale:100,animations:true,showGpa:true,showNext:true},
     aiMessages: [],
+    aiModels: [],
+    aiModelsLoaded: false,
+    aiModelsLoading: false,
+    aiModelsError: '',
     aiBusy: false,
     aiError: '',
     focusRemaining: 25*60,
@@ -524,6 +528,38 @@
     try { return JSON.parse(hasBridge&&typeof App.assistantConfig==='function'?App.assistantConfig():'{}'); }
     catch(e){return {};}
   }
+  function saveGeminiKeyUI(){
+    var field=document.getElementById('aiKey');
+    var key=(field&&field.value||'').trim();
+    if(!key){toast('Сначала вставь Gemini API-ключ');return;}
+    if(!hasBridge||typeof App.saveGeminiKey!=='function'){toast('Сохранение ключа доступно в Android-приложении');return;}
+    if(!App.saveGeminiKey(key)){toast('Не удалось сохранить ключ');return;}
+    state.aiModels=[];state.aiModelsLoaded=false;state.aiModelsError='';state.aiModelsLoading=true;
+    render();
+    toast('Ключ сохранён. Загружаю модели Gemini…');
+    App.fetchGeminiModels();
+  }
+  function refreshGeminiModels(){
+    if(!hasBridge||typeof App.fetchGeminiModels!=='function'){toast('Загрузка моделей доступна в приложении');return;}
+    if(state.aiModelsLoading)return;
+    state.aiModelsLoading=true;state.aiModelsLoaded=false;state.aiModelsError='';
+    render();
+    App.fetchGeminiModels();
+  }
+  window.onGeminiModelsResponse=function(payload,isError){
+    state.aiModelsLoading=false;state.aiModelsLoaded=true;
+    if(isError){
+      state.aiModels=[];state.aiModelsError=String(payload||'Не удалось получить модели');
+    } else {
+      try {
+        state.aiModels=JSON.parse(String(payload||'[]'));
+        state.aiModelsError=state.aiModels.length?'':'Google не вернул модели для генерации текста.';
+      } catch(e) {
+        state.aiModels=[];state.aiModelsError='Не удалось разобрать список моделей Gemini.';
+      }
+    }
+    if(state.tab==='more'&&state.morePage==='ai')render();
+  };
   function saveAssistantConfig(){
     var endpoint=(document.getElementById('aiEndpoint')||{}).value||'https://generativelanguage.googleapis.com/v1beta';
     var model=(document.getElementById('aiModel')||{}).value||'gemini-3.5-flash-lite';
@@ -1162,15 +1198,33 @@
   function renderAI(){
     var tasks=(state.data.hw||[]).concat(state.extras.customHw||[]).filter(function(h){return !state.done.has(h.id);}).slice(0,8);
     var cfg=assistantConfig(),hasKey=!!cfg.hasKey;
-    var out='<div class="ticket premium-card"><div class="ticket-top"><span class="pill pill-lime">AI STUDY MATE</span><h1 class="hero-subject" style="font-size:25px">Твой учебный напарник</h1><div class="hero-sub">Объясняет темы, разбирает задачи, составляет план подготовки и учитывает расписание из твоего дневника.</div></div></div>';
-    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Подключение API</span><span class="sec-sub">'+(hasKey?'Ключ сохранён':'Нужен ключ')+'</span></div>'
-      +'<input class="field full" id="aiEndpoint" value="'+esc(cfg.endpoint||'https://generativelanguage.googleapis.com/v1beta')+'" placeholder="https://generativelanguage.googleapis.com/v1beta">'
-      +'<input class="field full" id="aiModel" style="margin-top:8px" value="'+esc(cfg.model||'gemini-3.5-flash-lite')+'" placeholder="Название модели">'
-      +'<input class="field full" id="aiKey" style="margin-top:8px" type="password" autocomplete="off" placeholder="'+(hasKey?'Ключ уже сохранён · введи новый для замены':'Вставь API-ключ')+'">'
-      +'<button class="btn btn-primary" style="margin-top:9px" data-act="save-ai-config">Сохранить настройки помощника</button>'
-      +'<div class="diag-box">Используется Google Gemini API. Вставь ключ из Google AI Studio. По умолчанию выбрана модель gemini-3.5-flash-lite, если она доступна в бесплатном тарифе твоего проекта. Ключ шифруется Android Keystore и не хранится в GitHub.</div>'
-      +'<div style="text-align:right;margin-top:8px"><button class="mini-action" data-act="clear-ai-key">Удалить сохранённый ключ</button></div></div>';
-    out+='<div class="card premium-card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Чат-помощник</span><span class="sec-sub">'+(state.aiBusy?'Думает…':'онлайн')+'</span></div>';
+    if(hasKey&&hasBridge&&!state.aiModelsLoaded&&!state.aiModelsLoading){
+      state.aiModelsLoading=true;
+      setTimeout(function(){if(hasBridge&&typeof App.fetchGeminiModels==='function')App.fetchGeminiModels();},0);
+    }
+    var out='<div class="ticket premium-card"><div class="ticket-top"><span class="pill pill-lime">GEMINI STUDY MATE</span><h1 class="hero-subject" style="font-size:25px">Твой учебный напарник</h1><div class="hero-sub">Вставь ключ Google Gemini, затем выбери модель из списка, доступного именно твоему ключу.</div></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">1. Подключение Gemini</span><span class="sec-sub">'+(hasKey?'Ключ сохранён':'Нужен ключ')+'</span></div>'
+      +'<input class="field full" id="aiKey" style="margin-top:7px" type="password" autocomplete="off" placeholder="'+(hasKey?'Вставь новый ключ, чтобы заменить текущий':'Вставь Gemini API-ключ из Google AI Studio')+'">'
+      +'<button class="btn btn-primary" style="margin-top:9px" data-act="save-gemini-key">'+(hasKey?'Сохранить новый ключ':'Сохранить ключ и загрузить модели')+'</button>'
+      +'<div class="diag-box">Ключ хранится зашифрованным на телефоне. Приложение отправит его Google, получит модели с поддержкой generateContent и покажет список для выбора. Ключ не отправляется в наш репозиторий.</div>'
+      +'<div style="margin-top:8px"><button class="mini-action" data-act="clear-ai-key">Удалить сохранённый ключ</button></div>';
+    if(hasKey){
+      var modelOptions=state.aiModels.slice();
+      var savedModel=cfg.model||'gemini-3.5-flash-lite';
+      if(savedModel&&!modelOptions.some(function(m){return m.id===savedModel;})){
+        modelOptions.unshift({id:savedModel,displayName:savedModel+' · сохранённая модель'});
+      }
+      out+='<div class="divider" style="margin:15px 0;border-top:1px solid var(--line)"></div>'
+        +'<div class="sec-head" style="margin-top:0"><span class="sec-title">2. Выбери модель</span><span class="sec-sub">'+(state.aiModelsLoading?'Загрузка…':(state.aiModels.length?state.aiModels.length+' доступно':'Не загружено'))+'</span></div>'
+        +'<select class="field full" id="aiModelSelect" style="margin-top:6px" '+(state.aiModelsLoading||!state.aiModels.length?'disabled':'')+'>'
+        +(modelOptions.length?modelOptions.map(function(m){return '<option value="'+esc(m.id)+'" '+(m.id===savedModel?'selected':'')+'>'+esc(m.displayName)+' · '+esc(m.id)+'</option>';}).join(''):'<option value="">'+(state.aiModelsLoading?'Получаю список моделей…':'Сначала загрузи список моделей')+'</option>')
+        +'</select>'
+        +'<button class="btn btn-ghost" style="margin-top:8px" data-act="refresh-ai-models" '+(state.aiModelsLoading?'disabled':'')+'>'+(state.aiModelsLoading?'Загружаю модели…':'↻ Обновить список моделей')+'</button>'
+        +(state.aiModelsError?'<div class="diag-box" style="margin-top:9px;color:var(--coral)">'+esc(state.aiModelsError)+'</div>':'')
+        +'<div class="diag-box" style="margin-top:9px">Список формируется по ответу Google для твоего API-ключа. Наличие модели в списке не гарантирует одинаковую квоту или бесплатный лимит: это зависит от правил Google для конкретного проекта и модели.</div>';
+    }
+    out+='</div>';
+    out+='<div class="card premium-card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Чат-помощник</span><span class="sec-sub">'+(state.aiBusy?'Думает…':'Gemini')+'</span></div>';
     if(!state.aiMessages.length)out+='<div class="empty" style="padding:20px"><b>С чего начнём?</b>Напиши вопрос или выбери одно из домашних заданий ниже. Я добавлю в запрос ближайшие уроки и незакрытые задания.</div>';
     out+='<div class="chat-list" id="aiChat">';
     state.aiMessages.forEach(function(m){out+='<div class="chat-message '+(m.role==='user'?'user':'assistant')+'"><div class="chat-avatar">'+(m.role==='user'?'Я':'✦')+'</div><div class="chat-bubble">'+esc(m.content)+'</div></div>';});
@@ -1435,7 +1489,8 @@
       else if (a === 'remind-on') setReminders(true);
       else if (a === 'remind-off') setReminders(false);
       else if (a === 'toggle-control-alerts') setControlAlerts(!controlAlertsEnabled() || !notificationPermissionGranted());
-      else if (a === 'save-ai-config') saveAssistantConfig();
+      else if (a === 'save-gemini-key') saveGeminiKeyUI();
+      else if (a === 'refresh-ai-models') refreshGeminiModels();
       else if (a === 'clear-ai-key') {if(hasBridge&&typeof App.clearAssistantKey==='function'){App.clearAssistantKey();toast('API-ключ удалён');render();}}
       else if (a === 'ai-send') sendAssistant();
       else if (a === 'ai-clear') {state.aiMessages=[];state.aiError='';state.aiBusy=false;render();}
@@ -1480,6 +1535,13 @@
     if(e.target.id==='appAccentCustom'){if(validHex(e.target.value)){state.appearance.appAccent=e.target.value;saveAppearance();}}
     else if(e.target.id==='densityMode'){state.appearance.density=e.target.value;saveAppearance();}
     else if(e.target.id==='fontScale'){state.appearance.fontScale=Number(e.target.value)||100;saveAppearance();}
+    else if(e.target.id==='aiModelSelect'){
+      var selectedModel=e.target.value;
+      if(selectedModel&&hasBridge&&typeof App.saveGeminiModel==='function'){
+        if(App.saveGeminiModel(selectedModel)){toast('Модель сохранена: '+selectedModel);}
+        else toast('Не удалось сохранить модель');
+      }
+    }
   });
   document.addEventListener('keydown',function(e){
     if(e.target&&e.target.id==='aiQuestion'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAssistant();}
