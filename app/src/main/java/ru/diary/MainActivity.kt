@@ -865,7 +865,7 @@ object DiaryApi {
         val keys = arrayOf(
             "assessment_type", "control_type", "control_form_name", "control_work",
             "control_work_name", "work_type", "event_type", "type_name",
-            "evaluation_type", "assessment", "control"
+            "evaluation_type", "assessment", "control", "type", "test_type", "exam_type"
         )
         for (key in keys) {
             val value = readText(event, key)
