@@ -1217,11 +1217,12 @@
     var upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
     var diag={baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
     if(hasBridge){try{diag=JSON.parse(App.diagnostics());}catch(e){}}
-    var pages=[['main','Настройки'],['calendar','Календарь'],['achievements','Награды'],['ai','Помощник']];
+    var pages=[['main','Настройки'],['design','Дизайн'],['calendar','Календарь'],['achievements','Награды'],['ai','Помощник']];
     var nav='<div class="chips-row">'+pages.map(function(p){return '<div class="chip'+(state.morePage===p[0]?' active':'')+'" data-morepage="'+p[0]+'">'+p[1]+'</div>';}).join('')+'</div>';
     if(state.morePage==='calendar') return nav+renderCalendar();
     if(state.morePage==='achievements') return nav+renderAchievements();
     if(state.morePage==='ai') return nav+renderAI();
+    if(state.morePage==='design') return nav+renderDesign();
     var cfg=reminderSettings(), controlAlerts=controlAlertsEnabled(), notifPermission=notificationPermissionGranted(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
     var themes=[['noir','NOIR'],['chalk','CHALK'],['ocean','OCEAN'],['violet','VIOLET']];
     var themeHtml=themes.map(function(t){return '<div class="chip'+(theme===t[0]?' active':'')+'" data-theme-choice="'+t[0]+'">'+t[1]+'</div>';}).join('');
@@ -1236,9 +1237,9 @@
       + '<div class="ticket"><div class="ticket-top"><div class="ticket-meta"><span class="pill '+((d.is_demo||hasTok)?'pill-lime':'pill-dark')+'">'+(d.is_demo?'● ДЕМО-РЕЖИМ':hasTok?'● ПОДКЛЮЧЕНО':'● ГОСТЬ')+'</span><span class="ticket-time mono">синхр. '+upd+'</span></div><h1 class="hero-subject" style="font-size:24px">'+esc(d.name||'Не авторизован')+'</h1><div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div></div></div>'
       + childrenHtml
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Напоминания об уроках</span><span class="sec-sub">'+(cfg.enabled?'Включены':'Выключены')+'</span></div><div class="hero-sub" style="margin-bottom:10px">Уведомлять перед началом каждого урока.</div><select class="field full" id="reminderMinutes"><option value="5" '+(cfg.minutes===5?'selected':'')+'>За 5 минут</option><option value="10" '+(cfg.minutes===10?'selected':'')+'>За 10 минут</option><option value="15" '+(cfg.minutes===15?'selected':'')+'>За 15 минут</option><option value="30" '+(cfg.minutes===30?'selected':'')+'>За 30 минут</option></select><div class="btn-row"><button class="btn btn-primary" data-act="remind-on">Включить</button><button class="btn btn-ghost" data-act="remind-off">Выключить</button></div><div class="diag-box">Android может попросить разрешение на уведомления. Время напоминаний зависит от режима энергосбережения телефона.</div></div>'
-      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Контрольные на завтра</span><span class="sec-sub">14:00</span></div><div class="hero-sub" style="margin-bottom:10px">Каждый день в 14:00 приложение проверит завтрашнее расписание. Уведомление придёт только если найдётся контрольная или проверочная работа.</div><div class="diag-box" style="margin-bottom:10px">'+(notifPermission?'Разрешение Android получено.':'Нужно разрешить уведомления Android.')+'</div><button class="btn '+(controlAlerts?'btn-primary':'btn-ghost')+'" data-act="toggle-control-alerts">'+(controlAlerts?(notifPermission?'✓ Уведомления включены':'Разрешить уведомления'):'Включить уведомления')+'</button></div>'
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Контрольные и самостоятельные</span><span class="sec-sub">14:00</span></div><div class="hero-sub" style="margin-bottom:10px">Каждый день в 14:00 приложение проверяет завтрашние уроки и домашние задания. Если в ДЗ написано «подготовиться к самостоятельной / КТ / КР», тоже придёт напоминание. Если ничего такого нет — тишина.</div><div class="diag-box" style="margin-bottom:10px">'+(notifPermission?'Разрешение Android получено.':'Нужно разрешить уведомления Android.')+'</div><button class="btn '+(controlAlerts?'btn-primary':'btn-ghost')+'" data-act="toggle-control-alerts">'+(controlAlerts?(notifPermission?'✓ Уведомления включены':'Разрешить уведомления'):'Включить уведомления')+'</button></div>'
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Оформление</span></div><div class="chips-row">'+themeHtml+'</div></div>'
-      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Виджет рабочего стола</span><span class="sec-sub">'+widgetCount+' установлено</span></div><div class="hero-sub" style="margin-bottom:10px">Показывает ближайший урок и домашние задания прямо на главном экране телефона.</div><button class="btn btn-primary" data-act="widget">＋ Добавить виджет</button></div>'
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Виджеты рабочего стола</span><span class="sec-sub">'+widgetCount+' установлено</span></div><div class="hero-sub" style="margin-bottom:10px">Три разных виджета на рабочем столе. Открой раздел «Дизайн», чтобы выбрать и добавить каждый.</div><button class="btn btn-primary" data-morepage="design">Открыть студию виджетов →</button></div>'
       + '<div class="card"><button class="btn btn-primary" data-act="login">Войти через Госуслуги (ЕСИА)</button><div class="btn-row"><button class="btn btn-ghost" data-act="sync">↻ Обновить</button><button class="btn btn-ghost" data-act="demo">Демо-данные</button></div><button class="btn btn-danger" style="margin-top:9px" data-act="logout">Выйти из аккаунта</button></div>'
       + '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" data-act="diag"><span class="sec-title" style="color:var(--ink)">Диагностика API</span><span class="mono" style="font-size:12px;color:var(--muted)">'+(state.showDiag?'Скрыть ▲':'Показать ▼')+'</span></div>'+(state.showDiag?'<div class="diag-box mono"><div><b>Host:</b> '+esc(diag.baseUrl)+'</div><div><b>Token:</b> '+esc(diag.token)+'</div><div><b>Profile-Id:</b> '+esc(diag.profileId||'—')+'</div>'+(diag.lastError?'<div style="color:var(--coral);margin-top:6px"><b>Ошибка:</b> '+esc(diag.lastError)+'</div>':'')+'<div style="margin-top:8px"><b>Найденные URL:</b><br>'+esc(diag.urls||'пока пусто').replace(/\n/g,'<br>')+'</div><div style="margin-top:10px"><button class="btn btn-ghost" data-act="copydiag">Копировать лог</button></div></div>':'')+'</div>';
   }
@@ -1372,12 +1373,18 @@
     if(morePage){state.morePage=morePage.getAttribute('data-morepage');render();return;}
     var themeChoice=e.target.closest('[data-theme-choice]');
     if(themeChoice){var th=themeChoice.getAttribute('data-theme-choice');document.body.classList.remove('chalk','theme-ocean','theme-violet');document.body.classList.toggle('chalk',th==='chalk');document.body.classList.toggle('theme-ocean',th==='ocean');document.body.classList.toggle('theme-violet',th==='violet');if(hasBridge)App.saveTheme(th);else localStorage.setItem('diary_theme',th);render();return;}
+    var colorChoice=e.target.closest('[data-color]');
+    if(colorChoice){var kind=colorChoice.getAttribute('data-color'),value=colorChoice.getAttribute('data-value');if(validHex(value)){if(kind==='app')state.appearance.appAccent=value;else state.appearance.widgetAccent=value;saveAppearance();}return;}
+    var widgetStyle=e.target.closest('[data-widget-style]');
+    if(widgetStyle){state.appearance.widgetStyle=widgetStyle.getAttribute('data-widget-style');saveAppearance();return;}
+    var widgetKind=e.target.closest('[data-widget-kind]');
+    if(widgetKind){if(hasBridge&&typeof App.pinWidget==='function')App.pinWidget(widgetKind.getAttribute('data-widget-kind'));else toast('Добавление виджетов доступно в Android-приложении');return;}
     var delEvent=e.target.closest('[data-deleteevent]');
     if(delEvent){var eventId=delEvent.getAttribute('data-deleteevent');state.extras.events=state.extras.events.filter(function(x){return x.id!==eventId;});saveExtras();render();return;}
     var delHw=e.target.closest('[data-deletehw]');
     if(delHw){var hwId=delHw.getAttribute('data-deletehw');state.extras.customHw=state.extras.customHw.filter(function(x){return x.id!==hwId;});state.done.delete(hwId);saveDone();saveExtras();render();return;}
     var aiHw=e.target.closest('[data-aihw]');
-    if(aiHw){var ask=(state.data.hw||[]).concat(state.extras.customHw||[]).find(function(x){return x.id===aiHw.getAttribute('data-aihw');});if(ask)openAiPrompt(ask.subject+'\n'+ask.text);return;}
+    if(aiHw){var ask=(state.data.hw||[]).concat(state.extras.customHw||[]).find(function(x){return x.id===aiHw.getAttribute('data-aihw');});if(ask){state.tab='more';state.morePage='ai';render();var box=document.getElementById('aiQuestion');if(box){box.value='Помоги разобрать домашнее задание по предмету '+ask.subject+': '+ask.text+' Объясни пошагово и задай вопрос для самопроверки.';box.focus();}}return;}
 
     var lessonEl = e.target.closest('[data-lesson]');
     if (lessonEl) {
@@ -1428,8 +1435,16 @@
       else if (a === 'remind-on') setReminders(true);
       else if (a === 'remind-off') setReminders(false);
       else if (a === 'toggle-control-alerts') setControlAlerts(!controlAlertsEnabled() || !notificationPermissionGranted());
-      else if (a === 'widget') {if(hasBridge&&typeof App.pinWidget==='function')App.pinWidget();else toast('Добавление виджета доступно в Android-приложении');}
-      else if (a === 'askquestion') {var question=(document.getElementById('aiQuestion')||{}).value||'';if(question.trim())openAiPrompt(question);else toast('Напиши вопрос');}
+      else if (a === 'save-ai-config') saveAssistantConfig();
+      else if (a === 'clear-ai-key') {if(hasBridge&&typeof App.clearAssistantKey==='function'){App.clearAssistantKey();toast('API-ключ удалён');render();}}
+      else if (a === 'ai-send') sendAssistant();
+      else if (a === 'ai-clear') {state.aiMessages=[];state.aiError='';state.aiBusy=false;render();}
+      else if (a === 'focus-start') startFocus();
+      else if (a === 'focus-reset') resetFocus();
+      else if (a === 'toggle-motion') {state.appearance.animations=state.appearance.animations===false;saveAppearance();}
+      else if (a === 'toggle-gpa') {state.appearance.showGpa=state.appearance.showGpa===false;saveAppearance();}
+      else if (a === 'toggle-next') {state.appearance.showNext=state.appearance.showNext===false;saveAppearance();}
+      else if (a === 'save-design') saveAppearance();
       else if (a === 'demo') {
         var demo = buildDemo();
         state.data = demo;
@@ -1461,6 +1476,14 @@
 
   document.getElementById('themeBtn').addEventListener('click', toggleTheme);
   document.getElementById('syncBtn').addEventListener('click', doSync);
+  document.addEventListener('change',function(e){
+    if(e.target.id==='appAccentCustom'){if(validHex(e.target.value)){state.appearance.appAccent=e.target.value;saveAppearance();}}
+    else if(e.target.id==='densityMode'){state.appearance.density=e.target.value;saveAppearance();}
+    else if(e.target.id==='fontScale'){state.appearance.fontScale=Number(e.target.value)||100;saveAppearance();}
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.target&&e.target.id==='aiQuestion'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAssistant();}
+  });
 
   // Живое обновление прогресс-бара каждые 30 сек
   setInterval(function(){
