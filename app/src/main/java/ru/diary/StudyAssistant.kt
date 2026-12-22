@@ -78,6 +78,72 @@ object StudyAssistantApi {
 
     private fun prefs(context: Context) = context.getSharedPreferences("d", Context.MODE_PRIVATE)
 
+    fun listModels(context: Context): String {
+        val apiKey = AssistantSecretStore.load(context)
+        if (apiKey.isBlank()) error("Сначала сохрани Gemini API-ключ.")
+        val found = linkedMapOf<String, String>()
+        var pageToken = ""
+        for (page in 0 until 8) {
+            val query = buildString {
+                append("$DEFAULT_ENDPOINT/models?pageSize=100")
+                if (pageToken.isNotBlank()) {
+                    append("&pageToken=")
+                    append(java.net.URLEncoder.encode(pageToken, "UTF-8"))
+                }
+            }
+            val connection = (URL(query).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("x-goog-api-key", apiKey)
+                setRequestProperty("Accept", "application/json")
+            }
+            val json = try {
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val parsed = runCatching { JSONObject(raw) }.getOrNull()
+                if (code !in 200..299) {
+                    val message = parsed?.optJSONObject("error")?.optString("message").orEmpty()
+                    val detail = if (message.isNotBlank()) ": $message" else ""
+                    error(when (code) {
+                        400, 401 -> "Gemini не принял API-ключ. Проверь его в Google AI Studio.$detail"
+                        403 -> "У этого ключа нет доступа к Gemini API. Проверь настройки проекта.$detail"
+                        429 -> "Лимит запросов на список моделей исчерпан. Попробуй позже.$detail"
+                        else -> "Не удалось загрузить модели Gemini (HTTP $code)$detail"
+                    })
+                }
+                parsed ?: error("Google вернул некорректный список моделей.")
+            } finally {
+                connection.disconnect()
+            }
+
+            val models = json.optJSONArray("models") ?: JSONArray()
+            for (i in 0 until models.length()) {
+                val item = models.optJSONObject(i) ?: continue
+                val fullName = item.optString("name")
+                val id = fullName.removePrefix("models/")
+                val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                val canGenerate = (0 until methods.length()).any {
+                    methods.optString(it) == "generateContent"
+                }
+                if (id.startsWith("gemini-") && canGenerate) {
+                    val display = item.optString("displayName").ifBlank { id }
+                    found[id] = display
+                }
+            }
+            pageToken = json.optString("nextPageToken")
+            if (pageToken.isBlank()) break
+        }
+
+        if (found.isEmpty()) error("Для этого ключа Google не вернул модели, поддерживающие generateContent.")
+        val result = JSONArray()
+        found.entries.sortedWith(compareBy({ it.value.lowercase() }, { it.key })).forEach { entry ->
+            result.put(JSONObject().put("id", entry.key).put("displayName", entry.value))
+        }
+        return result.toString()
+    }
+
     fun ask(context: Context, historyJson: String): String {
         val apiKey = AssistantSecretStore.load(context)
         if (apiKey.isBlank()) error("Добавь Gemini API-ключ в настройках помощника.")
