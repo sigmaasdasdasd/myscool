@@ -48,7 +48,7 @@ private object ExtraWidgetData {
         if (item.optBoolean("is_control", false) || item.optBoolean("is_test", false)) return true
         val text = listOf("assessment", "control", "topic", "title", "text", "description")
             .joinToString(" ") { item.optString(it) }
-        return Regex("(?i)(контрольн\\w*|самостоятельн\\w*|проверочн\\w*|\\\\bкт\\\\b|\\\\bкр\\\\b|тест\\w*)")
+        return Regex("(?i)(контрольн\\w*|самостоятельн\\w*|проверочн\\w*|\\\bкт\\\b|\\\bкр\\\b|тест\\w*)")
             .containsMatchIn(text)
     }
 }
@@ -90,6 +90,12 @@ class NextLessonWidgetProvider : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.next_widget_root, ExtraWidgetData.openIntent(ctx))
             rv.setTextColor(R.id.next_widget_accent, accent)
             rv.setTextColor(R.id.next_widget_next, accent)
+            if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "light") {
+                rv.setInt(R.id.next_widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
+                rv.setTextColor(R.id.next_widget_subject, Color.parseColor("#111827"))
+                rv.setTextColor(R.id.next_widget_time, Color.parseColor("#4B5563"))
+                rv.setTextColor(R.id.next_widget_topic, Color.parseColor("#263244"))
+            }
 
             if (current != null) {
                 val start = ExtraWidgetData.minutes(current.optString("time"))
@@ -156,6 +162,13 @@ class HomeworkWidgetProvider : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.homework_widget_root, ExtraWidgetData.openIntent(ctx))
             val accent = ExtraWidgetData.color(ctx)
             rv.setTextColor(R.id.homework_widget_count, accent)
+            if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "light") {
+                rv.setInt(R.id.homework_widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
+                rv.setTextColor(R.id.homework_widget_row1, Color.parseColor("#111827"))
+                rv.setTextColor(R.id.homework_widget_row2, Color.parseColor("#111827"))
+                rv.setTextColor(R.id.homework_widget_row3, Color.parseColor("#111827"))
+                rv.setTextColor(R.id.homework_widget_hint, Color.parseColor("#4B5563"))
+            }
             rv.setTextViewText(R.id.homework_widget_count, todo.size.toString() + " осталось")
             rv.setProgressBar(R.id.homework_widget_progress, all.size.coerceAtLeast(1), (all.size - todo.size), false)
             val ids = listOf(R.id.homework_widget_row1, R.id.homework_widget_row2, R.id.homework_widget_row3)
