@@ -1110,30 +1110,105 @@
     var all=(state.data.hw||[]).concat(state.extras.customHw||[]);
     var completed=all.filter(function(h){return state.done.has(h.id);}).length;
     var marks=state.data.marks||[],fives=marks.filter(function(m){return !m.is_point&&String(m.value)==='5';}).length;
-    var stats=calcStats(marks),xp=completed*10+fives*5+Math.max(0,stats.streak-1)*15;
+    var fours=marks.filter(function(m){return !m.is_point&&['4','5'].indexOf(String(m.value))>=0;}).length;
+    var stats=calcStats(marks),focus=state.extras.focusSessions||0;
+    var custom=(state.extras.customHw||[]).length,events=(state.extras.events||[]).length;
+    var xp=completed*12+fives*6+Math.max(0,stats.streak-1)*18+focus*25+events*4;
+    var level=Math.floor(Math.sqrt(xp/100))+1;
+    var from=(level-1)*(level-1)*100,to=level*level*100;
+    var pct=Math.max(0,Math.min(100,(xp-from)/Math.max(1,to-from)*100));
     var list=[
       {icon:'🚀',name:'Первый шаг',desc:'Выполнить первое задание',ok:completed>=1},
-      {icon:'📚',name:'Пять готово',desc:'Закрыть 5 домашних заданий',ok:completed>=5},
-      {icon:'🏅',name:'Десятка',desc:'Закрыть 10 домашних заданий',ok:completed>=10},
-      {icon:'🧠',name:'Учёный',desc:'Получить 5 пятёрок',ok:fives>=5},
-      {icon:'🔥',name:'На волне',desc:'Серия из 5 оценок 4 или 5',ok:stats.streak>=5},
-      {icon:'⭐',name:'Отличник',desc:'Средний балл не ниже 4,5',ok:stats.totalW>0&&stats.gpa>=4.5},
-      {icon:'💯',name:'Марафонец',desc:'Выполнить 25 заданий',ok:completed>=25},
-      {icon:'🎓',name:'Легенда дневника',desc:'Выполнить 50 заданий',ok:completed>=50}
+      {icon:'📚',name:'Разогрев',desc:'Закрыть 5 заданий',ok:completed>=5},
+      {icon:'🏅',name:'Порядок',desc:'Закрыть 10 заданий',ok:completed>=10},
+      {icon:'💯',name:'Марафонец',desc:'Закрыть 25 заданий',ok:completed>=25},
+      {icon:'🎓',name:'Легенда',desc:'Закрыть 50 заданий',ok:completed>=50},
+      {icon:'🧠',name:'Эрудит',desc:'Получить 5 пятёрок',ok:fives>=5},
+      {icon:'💎',name:'Коллекционер пятёрок',desc:'Получить 20 пятёрок',ok:fives>=20},
+      {icon:'👑',name:'Золотой журнал',desc:'Получить 50 пятёрок',ok:fives>=50},
+      {icon:'🔥',name:'На волне',desc:'Серия из 5 хороших оценок',ok:stats.streak>=5},
+      {icon:'⚡',name:'Не остановить',desc:'Серия из 10 хороших оценок',ok:stats.streak>=10},
+      {icon:'🌟',name:'Без ошибок',desc:'Средний балл не ниже 4,5',ok:stats.totalW>0&&stats.gpa>=4.5},
+      {icon:'📈',name:'Рост',desc:'Средний балл не ниже 4,0',ok:stats.totalW>0&&stats.gpa>=4},
+      {icon:'⏱️',name:'Первый фокус',desc:'Завершить 1 фокус-сессию',ok:focus>=1},
+      {icon:'🎯',name:'Собранность',desc:'Завершить 5 фокус-сессий',ok:focus>=5},
+      {icon:'🧘',name:'Мастер концентрации',desc:'Завершить 20 фокус-сессий',ok:focus>=20},
+      {icon:'📝',name:'Сам себе учитель',desc:'Добавить своё задание',ok:custom>=1},
+      {icon:'🗓️',name:'Планировщик',desc:'Добавить 5 событий в календарь',ok:events>=5},
+      {icon:'🧩',name:'Ритм',desc:'Выполнить 3 задания за день',ok:completed>=3},
+      {icon:'🏁',name:'Финишер',desc:'Выполнить 100 заданий',ok:completed>=100},
+      {icon:'🛰️',name:'На связи',desc:'Получить 10 хороших оценок',ok:fours>=10},
+      {icon:'🦉',name:'Ночная сова',desc:'Завершить 10 фокус-сессий',ok:focus>=10},
+      {icon:'🛠️',name:'Архитектор',desc:'Добавить 10 своих заданий',ok:custom>=10},
+      {icon:'🪄',name:'Организатор',desc:'Добавить 10 событий',ok:events>=10},
+      {icon:'🏆',name:'Уровень 5',desc:'Достичь 5 уровня',ok:level>=5},
+      {icon:'🚀',name:'Уровень 10',desc:'Достичь 10 уровня',ok:level>=10}
     ];
     var unlocked=list.filter(function(x){return x.ok;}).length;
-    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">ДОСТИЖЕНИЯ</span><h1 class="hero-subject" style="font-size:26px">'+xp+' XP</h1><div class="hero-sub">Открыто '+unlocked+' из '+list.length+' наград. Очки начисляются за реальные отметки.</div></div></div><div class="achievement-grid">';
+    var dailyGoal=Math.min(3,completed%4),goalPct=Math.round(dailyGoal/3*100);
+    var out='<div class="ticket premium-card"><div class="ticket-top">'
+      +'<span class="pill pill-lime">ПРОКАЧКА УЧЕНИКА</span>'
+      +'<div style="display:flex;align-items:end;justify-content:space-between;gap:10px;margin-top:8px">'
+      +'<div><div style="font-size:11px;color:var(--hero-muted);font-weight:900;letter-spacing:.12em">УРОВЕНЬ</div><h1 class="hero-subject" style="font-size:48px;margin:0">'+level+'</h1></div>'
+      +'<div style="text-align:right"><div class="mono" style="font-size:24px;font-weight:900">'+xp+' XP</div><div class="hero-sub">Открыто '+unlocked+' / '+list.length+'</div></div></div>'
+      +'<div class="progress-track" style="margin-top:12px;background:var(--hero-line)"><div class="progress-fill" style="width:'+pct+'%;background:var(--accent)"></div></div>'
+      +'<div class="progress-labels"><span>'+from+' XP</span><span>Следующий уровень · '+to+' XP</span></div></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Миссия на сегодня</span><span class="sec-sub">'+dailyGoal+'/3 шага</span></div><div class="progress-track"><div class="progress-fill" style="width:'+goalPct+'%;background:var(--accent)"></div></div><div class="hero-sub" style="margin-top:9px">Закрой три небольших дела, чтобы поддерживать учебный ритм. XP начисляется за выполненные задания и фокус-сессии.</div></div>';
+    out+='<div class="achievement-grid">';
     list.forEach(function(x){out+='<div class="achievement'+(x.ok?'':' locked')+'"><div class="achievement-icon">'+x.icon+'</div><b>'+esc(x.name)+(x.ok?' ✓':'')+'</b><small>'+esc(x.desc)+'</small></div>';});
     return out+'</div>';
   }
 
   function renderAI(){
     var tasks=(state.data.hw||[]).concat(state.extras.customHw||[]).filter(function(h){return !state.done.has(h.id);}).slice(0,8);
-    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">УЧЕБНЫЙ ПОМОЩНИК</span><h1 class="hero-subject" style="font-size:24px">Разберём домашку</h1><div class="hero-sub">Выбери задание — откроется ChatGPT с готовым запросом. Можно изменить формулировку.</div></div></div>';
-    out+='<div class="card"><textarea class="field full" id="aiQuestion" rows="3" placeholder="Например: объясни квадратные уравнения простыми словами..."></textarea><button class="btn btn-primary" style="margin-top:9px" data-act="askquestion">Спросить помощника ↗</button><div class="diag-box">Помощник открывается во внешнем ChatGPT. Для этого нужен интернет и вход в свой аккаунт. Не отправляй пароли и личные данные.</div></div>';
+    var cfg=assistantConfig(),hasKey=!!cfg.hasKey;
+    var out='<div class="ticket premium-card"><div class="ticket-top"><span class="pill pill-lime">AI STUDY MATE</span><h1 class="hero-subject" style="font-size:25px">Твой учебный напарник</h1><div class="hero-sub">Объясняет темы, разбирает задачи, составляет план подготовки и учитывает расписание из твоего дневника.</div></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Подключение API</span><span class="sec-sub">'+(hasKey?'Ключ сохранён':'Нужен ключ')+'</span></div>'
+      +'<input class="field full" id="aiEndpoint" value="'+esc(cfg.endpoint||'https://api.openai.com/v1/chat/completions')+'" placeholder="https://.../v1/chat/completions">'
+      +'<input class="field full" id="aiModel" style="margin-top:8px" value="'+esc(cfg.model||'gpt-4o-mini')+'" placeholder="Название модели">'
+      +'<input class="field full" id="aiKey" style="margin-top:8px" type="password" autocomplete="off" placeholder="'+(hasKey?'Ключ уже сохранён · введи новый для замены':'Вставь API-ключ')+'">'
+      +'<button class="btn btn-primary" style="margin-top:9px" data-act="save-ai-config">Сохранить настройки помощника</button>'
+      +'<div class="diag-box">Используется OpenAI-совместимый API endpoint. Ключ шифруется Android Keystore и не хранится в GitHub. Для другого API укажи его HTTPS endpoint и модель.</div>'
+      +'<div style="text-align:right;margin-top:8px"><button class="mini-action" data-act="clear-ai-key">Удалить сохранённый ключ</button></div></div>';
+    out+='<div class="card premium-card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Чат-помощник</span><span class="sec-sub">'+(state.aiBusy?'Думает…':'онлайн')+'</span></div>';
+    if(!state.aiMessages.length)out+='<div class="empty" style="padding:20px"><b>С чего начнём?</b>Напиши вопрос или выбери одно из домашних заданий ниже. Я добавлю в запрос ближайшие уроки и незакрытые задания.</div>';
+    out+='<div class="chat-list" id="aiChat">';
+    state.aiMessages.forEach(function(m){out+='<div class="chat-message '+(m.role==='user'?'user':'assistant')+'"><div class="chat-avatar">'+(m.role==='user'?'Я':'✦')+'</div><div class="chat-bubble">'+esc(m.content)+'</div></div>';});
+    if(state.aiBusy)out+='<div class="chat-message"><div class="chat-avatar">✦</div><div class="chat-bubble">Собираю объяснение…</div></div>';
+    if(state.aiError)out+='<div class="chat-message error"><div class="chat-avatar">!</div><div class="chat-bubble">'+esc(state.aiError)+'</div></div>';
+    out+='</div><textarea class="field full" id="aiQuestion" rows="3" placeholder="Например: объясни дискриминант на простом примере..."></textarea>'
+      +'<div class="btn-row"><button class="btn btn-primary" data-act="ai-send" '+(state.aiBusy?'disabled':'')+'>Отправить ↗</button><button class="btn btn-ghost" data-act="ai-clear">Новый диалог</button></div></div>';
     out+='<div class="sec-head"><span class="sec-title">Спросить по домашнему заданию</span></div>';
-    if(!tasks.length)out+='<div class="card empty"><b>Нет незакрытых заданий</b>Можно задать вопрос выше.</div>';
-    tasks.forEach(function(h){out+='<div class="card"><b>'+esc(h.subject)+'</b><div class="hw-text" style="margin:6px 0 10px">'+esc(h.text)+'</div><button class="btn btn-ghost" data-aihw="'+esc(h.id)+'">Объяснить и помочь ↗</button></div>';});
+    if(!tasks.length)out+='<div class="card empty"><b>Нет незакрытых заданий</b>Можно написать вопрос в чате.</div>';
+    tasks.forEach(function(h){out+='<div class="card"><b>'+esc(h.subject)+'</b><div class="hw-text" style="margin:6px 0 10px">'+esc(h.text)+'</div><button class="btn btn-ghost" data-aihw="'+esc(h.id)+'">Разобрать это задание</button></div>';});
+
+    var focusSessions=state.extras.focusSessions||0,focusPct=(1500-state.focusRemaining)/1500*100;
+    out+='<div class="card premium-card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Режим фокуса</span><span class="sec-sub">+25 XP за сессию</span></div>'
+      +'<div class="focus-face"><div class="focus-ring"><div><div class="focus-clock mono" id="focusCountdown">'+focusClock()+'</div><div class="stat-lbl">МИНУТЫ</div></div></div>'
+      +'<div class="progress-track"><div class="progress-fill" id="focusProgress" style="width:'+focusPct+'%;background:var(--accent)"></div></div>'
+      +'<div class="hero-sub" style="justify-content:center;margin-top:9px">'+(state.focusRunning?'Не отвлекайся. Ты справишься.':'25 минут — только одна задача.')+'</div></div>'
+      +'<div class="btn-row"><button class="btn btn-primary" data-act="focus-start">'+(state.focusRunning?'Продолжить':'Начать фокус')+'</button><button class="btn btn-ghost" data-act="focus-reset">Сбросить</button></div>'
+      +'<div class="diag-box">Завершено фокус-сессий: '+focusSessions+'. Если закрыть приложение полностью, таймер остановится.</div></div>';
+    return out;
+  }
+
+  function renderDesign(){
+    var a=state.appearance,colors=['#C8FF00','#36D6C4','#4D8BFF','#D2A7FF','#FF6B9A','#FFB321','#FF765E','#F4F1EA'];
+    function swatches(kind,current){return '<div class="swatch-row">'+colors.map(function(c){return '<button class="swatch'+(current.toLowerCase()===c.toLowerCase()?' active':'')+'" style="background:'+c+'" title="'+c+'" data-color="'+kind+'" data-value="'+c+'"></button>';}).join('')+'</div>';}
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">PERSONAL STUDIO</span><h1 class="hero-subject" style="font-size:25px">Твоя версия дневника</h1><div class="hero-sub">Меняй цвета, плотность, размер текста, анимации и виджеты. Всё сохраняется на телефоне.</div></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Цвет приложения</span></div>'+swatches('app',String(a.appAccent||'#C8FF00'))+'<div class="setting-row"><div><b>Свой цвет</b><small>Выбери любой оттенок</small></div><input type="color" id="appAccentCustom" value="'+(validHex(a.appAccent)?a.appAccent:'#C8FF00')+'" style="width:48px;height:40px;border:0;background:transparent"></div>'
+      +'<div class="setting-row"><div><b>Плотность интерфейса</b><small>Компактный режим показывает больше информации</small></div><select class="field" id="densityMode" style="width:130px"><option value="normal" '+(a.density!=='compact'?'selected':'')+'>Обычный</option><option value="compact" '+(a.density==='compact'?'selected':'')+'>Компактный</option></select></div>'
+      +'<div class="setting-row"><div><b>Размер текста</b><small>Подстрой под экран</small></div><select class="field" id="fontScale" style="width:130px"><option value="90" '+(+a.fontScale===90?'selected':'')+'>90%</option><option value="100" '+(+a.fontScale!==90&&+a.fontScale!==110?'selected':'')+'>100%</option><option value="110" '+(+a.fontScale===110?'selected':'')+'>110%</option></select></div>'
+      +'<div class="setting-row"><div><b>Анимации</b><small>Плавное появление карточек и эффектов</small></div><button class="btn '+(a.animations!==false?'btn-primary':'btn-ghost')+'" data-act="toggle-motion">'+(a.animations!==false?'Включены':'Выключены')+'</button></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Стиль виджетов</span></div><div class="chips-row"><div class="chip'+((a.widgetStyle||'dark')==='dark'?' active':'')+'" data-widget-style="dark">MIDNIGHT</div><div class="chip'+(a.widgetStyle==='light'?' active':'')+'" data-widget-style="light">CLOUD</div></div>'
+      +'<div class="sec-head"><span class="sec-title">Цвет виджетов</span></div>'+swatches('widget',String(a.widgetAccent||'#C8FF00'))
+      +'<div class="setting-row"><div><b>Показывать средний балл</b><small>В основном виджете</small></div><button class="btn '+(a.showGpa!==false?'btn-primary':'btn-ghost')+'" data-act="toggle-gpa">'+(a.showGpa!==false?'Да':'Нет')+'</button></div>'
+      +'<div class="setting-row"><div><b>Показывать следующий урок</b><small>Строка под текущим уроком</small></div><button class="btn '+(a.showNext!==false?'btn-primary':'btn-ghost')+'" data-act="toggle-next">'+(a.showNext!==false?'Да':'Нет')+'</button></div>'
+      +'<button class="btn btn-primary" style="margin-top:10px" data-act="save-design">Сохранить оформление</button></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Добавить на рабочий стол</span></div><div class="hero-sub" style="margin-bottom:10px">Можно поставить сразу все три, каждый виджет обновляется отдельно.</div>'
+      +'<div class="card" style="background:var(--card2)"><b>▦ Дневник PRO</b><div class="hero-sub">Большой дашборд: средний балл, расписание, задания и прогресс урока.</div><button class="btn btn-primary" style="margin-top:8px" data-widget-kind="main">＋ Добавить большой</button></div>'
+      +'<div class="card" style="background:var(--card2)"><b>◷ Следующий урок</b><div class="hero-sub">Компактный: тема, время и прогресс 40-минутного урока.</div><button class="btn btn-primary" style="margin-top:8px" data-widget-kind="next">＋ Добавить компактный</button></div>'
+      +'<div class="card" style="background:var(--card2)"><b>✓ Мой фокус</b><div class="hero-sub">Домашние задания, выполненные дела и ближайшая контрольная.</div><button class="btn btn-primary" style="margin-top:8px" data-widget-kind="homework">＋ Добавить список дел</button></div></div>';
     return out;
   }
 
