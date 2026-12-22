@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) js("if(window.render)render()")
+        DiaryWidget.updateAll(this)
     }
 
     @Suppress("DEPRECATION")
