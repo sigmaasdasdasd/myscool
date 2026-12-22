@@ -14,20 +14,26 @@ import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 object DiaryReminders {
     private const val ACTION_PREFIX = "ru.diary.LESSON_REMINDER."
-    private const val CHANNEL_ID = "lesson_reminders"
+    private const val ACTION_CONTROL_CHECK = "ru.diary.CONTROL_CHECK_1400"
+    private const val CONTROL_REQUEST_ID = 14000
+    private const val LESSON_CHANNEL = "lesson_reminders"
+    private const val CONTROL_CHANNEL = "control_work_reminders"
 
     fun schedule(context: Context) {
         val ctx = context.applicationContext
+        scheduleControlCheck(ctx)
+
         val prefs = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
         val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
         val oldIds = runCatching {
             JSONArray(prefs.getString("reminder_alarm_ids", "[]") ?: "[]")
         }.getOrDefault(JSONArray())
+
         for (i in 0 until oldIds.length()) {
             val id = oldIds.optInt(i, -1)
             if (id < 0) continue
@@ -47,13 +53,9 @@ object DiaryReminders {
         }
 
         val minutes = prefs.getInt("reminder_minutes", 10).coerceIn(5, 30)
-        val data = runCatching {
-            JSONObject(prefs.getString("data", "{}") ?: "{}")
-        }.getOrDefault(JSONObject())
+        val data = readData(ctx)
         val lessons = data.optJSONArray("lessons") ?: JSONArray()
-        val parser = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
-            isLenient = false
-        }
+        val parser = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }
         val now = System.currentTimeMillis()
         val seen = mutableSetOf<Int>()
 
@@ -90,57 +92,178 @@ object DiaryReminders {
                 ids.put(requestId)
             }
         }
-
         prefs.edit().putString("reminder_alarm_ids", ids.toString()).apply()
     }
 
-    fun showNotification(context: Context, intent: Intent) {
+    fun scheduleControlCheck(context: Context) {
+        val ctx = context.applicationContext
+        val prefs = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
+        val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(ctx, DailyControlReminderReceiver::class.java).setAction(ACTION_CONTROL_CHECK)
+        val pending = PendingIntent.getBroadcast(
+            ctx, CONTROL_REQUEST_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        if (!prefs.getBoolean("control_alerts_enabled", true)) {
+            alarm.cancel(pending)
+            pending.cancel()
+            return
+        }
+
+        val trigger = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 14)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis() + 1_000L) {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+        }
+        runCatching {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.timeInMillis, pending)
+        }
+    }
+
+    fun checkTomorrowControlAndNotify(context: Context) {
+        val ctx = context.applicationContext
+        val prefs = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("control_alerts_enabled", true)) return
+
+        val today = Calendar.getInstance()
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(today.time)
+        if (prefs.getString("last_control_alert_date", "") == todayKey) return
+
+        val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+        val tomorrowKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(tomorrow.time)
+        val data = readData(ctx)
+        val lessons = data.optJSONArray("lessons") ?: JSONArray()
+        val tests = (0 until lessons.length()).mapNotNull { index ->
+            lessons.optJSONObject(index)?.takeIf {
+                it.optString("date") == tomorrowKey && isControlWork(it)
+            }
+        }.sortedBy { it.optString("time") }
+
+        // No planned control work means absolutely no notification.
+        if (tests.isEmpty()) return
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val body = tests.take(4).joinToString("\n") { lesson ->
+            val time = lesson.optString("time").take(5)
+            val subject = lesson.optString("subject").ifBlank { "Предмет" }
+            val topic = lesson.optString("topic")
+            val assessment = lesson.optString("assessment").ifBlank { "Контрольная работа" }
+            listOf(time, subject, assessment, topic).filter { it.isNotBlank() }.joinToString(" · ")
+        } + if (tests.size > 4) "\nИ ещё: " + (tests.size - 4) else ""
+
+        val title = if (tests.size == 1) {
+            "Завтра контрольная: " + tests.first().optString("subject", "Предмет")
+        } else {
+            "Завтра контрольные · " + tests.size
+        }
+
+        prefs.edit().putString("last_control_alert_date", todayKey).apply()
+        showNotification(ctx, title, body, CONTROL_CHANNEL, 14001)
+    }
+
+    private fun isControlWork(lesson: JSONObject): Boolean {
+        if (lesson.optBoolean("is_control", false)) return true
+        val values = listOf(
+            lesson.optString("assessment"),
+            lesson.optString("control"),
+            lesson.optString("control_type"),
+            lesson.optString("event_type"),
+            lesson.optString("title")
+        )
+        val pattern = Regex(
+            "(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)"
+        )
+        return values.any { it.isNotBlank() && pattern.containsMatchIn(it) }
+    }
+
+    private fun readData(context: Context): JSONObject {
+        val prefs = context.getSharedPreferences("d", Context.MODE_PRIVATE)
+        return runCatching { JSONObject(prefs.getString("data", "{}") ?: "{}") }
+            .getOrDefault(JSONObject())
+    }
+
+    fun showLessonNotification(context: Context, intent: Intent) {
+        val subject = intent.getStringExtra("subject").orEmpty().ifBlank { "Урок" }
+        val time = intent.getStringExtra("time").orEmpty()
+        val room = intent.getStringExtra("room").orEmpty()
+        val minutes = intent.getIntExtra("minutes", 10)
+        val details = "Начало в " + time.ifBlank { "скоро" } +
+            if (room.isNotBlank()) " · кабинет " + room else ""
+        showNotification(
+            context,
+            "Через " + minutes + " мин: " + subject,
+            details,
+            LESSON_CHANNEL,
+            (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+        )
+    }
+
+    private fun showNotification(
+        context: Context,
+        title: String,
+        details: String,
+        channelId: String,
+        notificationId: Int
+    ) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Напоминания об уроках",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Уведомления перед началом школьных уроков"
+            val channelName = if (channelId == CONTROL_CHANNEL) {
+                "Контрольные работы"
+            } else {
+                "Напоминания об уроках"
+            }
+            val channel = NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = if (channelId == CONTROL_CHANNEL) {
+                    "Напоминания о контрольных на следующий учебный день"
+                } else {
+                    "Уведомления перед началом школьных уроков"
+                }
             }
             manager.createNotificationChannel(channel)
         }
 
-        val subject = intent.getStringExtra("subject").orEmpty().ifBlank { "Урок" }
-        val time = intent.getStringExtra("time").orEmpty()
-        val room = intent.getStringExtra("room").orEmpty()
-        val minutes = intent.getIntExtra("minutes", 10)
-        val details = buildString {
-            append("Начало в ")
-            append(time.ifBlank { "скоро" })
-            if (room.isNotBlank()) append(" · кабинет " + room)
+        val openApp = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val openApp = Intent(context, MainActivity::class.java)
         val contentIntent = PendingIntent.getActivity(
             context, 8100, openApp,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = Notification.Builder(context, CHANNEL_ID)
+        val notification = Notification.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Через " + minutes + " мин: " + subject)
+            .setContentTitle(title)
             .setContentText(details)
             .setStyle(Notification.BigTextStyle().bigText(details))
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
             .build()
-        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        manager.notify(notificationId, notification)
     }
 }
 
 class LessonReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        DiaryReminders.showNotification(context, intent)
+        DiaryReminders.showLessonNotification(context, intent)
+    }
+}
+
+class DailyControlReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        DiaryReminders.checkTomorrowControlAndNotify(context)
+        DiaryReminders.scheduleControlCheck(context)
     }
 }
 
