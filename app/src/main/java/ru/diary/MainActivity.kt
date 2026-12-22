@@ -29,6 +29,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -56,6 +57,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val previousCrash = prefs.getString("startup_crash", "").orEmpty()
+        if (previousCrash.isNotBlank()) {
+            showStartupCrash(previousCrash)
+            return
+        }
+
         applySystemBars(prefs.getString("theme", "noir") != "chalk")
 
         root = FrameLayout(this).apply {
@@ -517,9 +525,72 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showStartupCrash(report: String) {
+        val page = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            setBackgroundColor(Color.parseColor("#0D0E12"))
+        }
+
+        val heading = TextView(this).apply {
+            text = "ПРИЛОЖЕНИЕ ЗАВЕРШИЛОСЬ С ОШИБКОЙ"
+            setTextColor(Color.parseColor("#C8FF00"))
+            textSize = 18f
+            setPadding(0, 0, 0, dp(12))
+        }
+        val hint = TextView(this).apply {
+            text = "Скопируй отчёт ниже и отправь его в чат. По нему можно определить причину вылета."
+            setTextColor(Color.parseColor("#F4F1EA"))
+            textSize = 14f
+            setPadding(0, 0, 0, dp(16))
+        }
+        val details = TextView(this).apply {
+            text = report
+            setTextColor(Color.parseColor("#D5D8DF"))
+            textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextIsSelectable(true)
+        }
+        val copy = TextView(this).apply {
+            text = "СКОПИРОВАТЬ ОТЧЁТ"
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#0D0E12"))
+            setBackgroundColor(Color.parseColor("#C8FF00"))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setOnClickListener {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Crash report", report))
+                text = "ОТЧЁТ СКОПИРОВАН"
+            }
+        }
+        val retry = TextView(this).apply {
+            text = "ПОВТОРИТЬ ЗАПУСК"
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#F4F1EA"))
+            setPadding(dp(14), dp(16), dp(14), dp(16))
+            setOnClickListener {
+                prefs.edit().remove("startup_crash").commit()
+                recreate()
+            }
+        }
+
+        content.addView(heading)
+        content.addView(hint)
+        content.addView(copy, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        content.addView(retry, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        content.addView(details)
+        page.addView(content)
+        setContentView(page)
+    }
+
     override fun onDestroy() {
         closeLogin()
-        web.destroy()
+        if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
 
