@@ -72,75 +72,107 @@ object AssistantSecretStore {
 }
 
 object StudyAssistantApi {
+    private const val DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta"
+    private const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    private const val SYSTEM_PROMPT = "Ты — внимательный учебный наставник. Объясняй простыми словами и по шагам, не выдумывай темы из дневника, помогай понять решение, а не просто списывать ответ. При необходимости задавай короткие уточняющие вопросы. Отвечай на русском языке."
+
     private fun prefs(context: Context) = context.getSharedPreferences("d", Context.MODE_PRIVATE)
 
     fun ask(context: Context, historyJson: String): String {
         val apiKey = AssistantSecretStore.load(context)
-        if (apiKey.isBlank()) error("Добавь API-ключ в настройках помощника.")
+        if (apiKey.isBlank()) error("Добавь Gemini API-ключ в настройках помощника.")
         val p = prefs(context)
-        val endpoint = p.getString("assistant_endpoint", "https://api.openai.com/v1/chat/completions")
-            .orEmpty().trim()
-        val model = p.getString("assistant_model", "gpt-4o-mini").orEmpty().trim()
-        if (!endpoint.startsWith("https://", ignoreCase = true)) {
-            error("API endpoint должен начинаться с https://")
+        val savedEndpoint = p.getString("assistant_endpoint", null).orEmpty().trim()
+        val savedModel = p.getString("assistant_model", null).orEmpty().trim()
+        val endpoint = if (savedEndpoint.isBlank() || savedEndpoint.contains("api.openai.com", ignoreCase = true)) {
+            DEFAULT_ENDPOINT
+        } else {
+            savedEndpoint.trimEnd('/')
         }
-        if (model.isBlank()) error("Укажи название модели.")
+        val model = if (savedModel.isBlank() || savedModel == "gpt-4o-mini") DEFAULT_MODEL else savedModel
+        if (!endpoint.startsWith("https://", ignoreCase = true)) error("Адрес Gemini API должен начинаться с https://")
+        if (model.isBlank() || model.contains("/")) error("Укажи корректный ID модели Gemini.")
+
         val messages = JSONArray(historyJson)
         if (messages.length() == 0) error("Напиши вопрос помощнику.")
-        val safeMessages = JSONArray().put(JSONObject()
-            .put("role", "system")
-            .put("content", "Ты — внимательный учебный наставник. Объясняй простыми словами и по шагам, не выдумывай темы из дневника, помогай понять решение, а не просто списывать ответ. При необходимости задавай короткие уточняющие вопросы. Отвечай на русском языке.")
-        )
-        val start = (messages.length() - 16).coerceAtLeast(0)
-        for (i in start until messages.length()) {
+        val contents = JSONArray()
+        val startIndex = (messages.length() - 16).coerceAtLeast(0)
+        for (i in startIndex until messages.length()) {
             val m = messages.optJSONObject(i) ?: continue
-            val role = m.optString("role")
+            val role = when (m.optString("role")) {
+                "user" -> "user"
+                "assistant", "model" -> "model"
+                else -> continue
+            }
             val text = m.optString("content").take(8_000)
-            if (role !in setOf("user", "assistant") || text.isBlank()) continue
-            safeMessages.put(JSONObject().put("role", role).put("content", text))
+            if (text.isBlank()) continue
+            contents.put(JSONObject()
+                .put("role", role)
+                .put("parts", JSONArray().put(JSONObject().put("text", text))))
         }
-        if (safeMessages.length() == 0) error("Пустой запрос.")
+        if (contents.length() == 0) error("Пустой запрос.")
 
-        val url = URL(endpoint)
+        val encodedModel = java.net.URLEncoder.encode(model, "UTF-8")
+        val url = URL("$endpoint/models/$encodedModel:generateContent")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 45_000
             doOutput = true
-            setRequestProperty("Authorization", "Bearer $apiKey")
+            setRequestProperty("x-goog-api-key", apiKey)
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
         }
         try {
             val body = JSONObject()
-                .put("model", model)
-                .put("messages", safeMessages)
-                .put("temperature", 0.65)
-                .put("max_tokens", 1_200)
+                .put("systemInstruction", JSONObject()
+                    .put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT))))
+                .put("contents", contents)
+                .put("generationConfig", JSONObject()
+                    .put("temperature", 0.65)
+                    .put("maxOutputTokens", 1_200))
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            val result = runCatching {
-                val json = JSONObject(raw)
-                json.optJSONArray("choices")?.optJSONObject(0)
-                    ?.optJSONObject("message")?.optString("content")
-                    ?.takeIf { it.isNotBlank() }
-                    ?: json.optString("output_text").takeIf { it.isNotBlank() }
-            }.getOrNull()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+
             if (code !in 200..299) {
-                val message = runCatching {
-                    JSONObject(raw).optJSONObject("error")?.optString("message")
-                }.getOrNull().orEmpty()
-                error(
-                    when (code) {
-                        401, 403 -> "API отклонил ключ. Проверь ключ и endpoint."
-                        429 -> "Лимит запросов API исчерпан. Попробуй позже."
-                        else -> "Ошибка API HTTP $code" + if (message.isNotBlank()) ": $message" else ""
-                    }
-                )
+                val message = json?.optJSONObject("error")?.optString("message").orEmpty()
+                val detail = if (message.isNotBlank()) " ($message)" else ""
+                error(when (code) {
+                    400 -> "Gemini не принял запрос или ключ недействителен. Проверь API-ключ и ID модели.$detail"
+                    401 -> "Gemini не авторизовал запрос. Проверь API-ключ.$detail"
+                    403 -> "Google запретил доступ к Gemini API для этого ключа или проекта. Проверь доступность Free Tier в AI Studio.$detail"
+                    404 -> "Модель Gemini не найдена. Проверь ID модели: $model.$detail"
+                    429 -> "Бесплатный лимит Gemini исчерпан. Подожди сброса квоты и попробуй снова.$detail"
+                    503 -> "Gemini сейчас перегружен. Попробуй отправить запрос позже.$detail"
+                    else -> "Ошибка Gemini API HTTP $code$detail"
+                })
             }
-            return result ?: error("API вернул пустой ответ или неподдерживаемый формат.")
+
+            val candidate = json?.optJSONArray("candidates")?.optJSONObject(0)
+            val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
+            val answer = buildString {
+                if (parts != null) {
+                    for (i in 0 until parts.length()) {
+                        val chunk = parts.optJSONObject(i)?.optString("text").orEmpty()
+                        if (chunk.isNotBlank()) {
+                            if (isNotEmpty()) append("\n")
+                            append(chunk)
+                        }
+                    }
+                }
+            }.trim()
+            if (answer.isNotBlank()) return answer
+
+            val blockReason = json?.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+            val finishReason = candidate?.optString("finishReason").orEmpty()
+            when {
+                blockReason.isNotBlank() -> error("Gemini заблокировал запрос: $blockReason")
+                finishReason == "SAFETY" -> error("Gemini не смог ответить из-за ограничений безопасности. Переформулируй вопрос.")
+                else -> error("Gemini вернул пустой ответ. Попробуй отправить вопрос ещё раз.")
+            }
         } finally {
             connection.disconnect()
         }
