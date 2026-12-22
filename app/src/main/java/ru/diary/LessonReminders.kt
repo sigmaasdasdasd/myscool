@@ -171,7 +171,7 @@ object DiaryReminders {
     }
 
     private fun isControlWork(lesson: JSONObject): Boolean {
-        if (lesson.optBoolean("is_control", false)) return true
+        if (lesson.optBoolean("is_control", false) || lesson.optBoolean("is_test", false) || lesson.optBoolean("test", false)) return true
         val values = listOf(
             lesson.optString("assessment"),
             lesson.optString("control"),
@@ -272,6 +272,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             DiaryReminders.schedule(context)
+            DiaryWidget.updateAll(context)
         }
     }
 }
