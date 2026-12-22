@@ -1,138 +1,846 @@
 package ru.diary
+
 import android.app.Activity
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
-import android.webkit.*
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.webkit.CookieManager
-import org.json.*
-import java.net.*
-import java.time.*
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    private lateinit var root: FrameLayout
     private lateinit var web: WebView
-    private var login: WebView? = null
-    private val prefs by lazy { getSharedPreferences("d", 0) }
-    private val apiUrls = mutableSetOf<String>()
+    private var loginWrap: LinearLayout? = null
+    private var loginWeb: WebView? = null
 
-    override fun onCreate(s: Bundle?) {
-        super.onCreate(s)
-        web = WebView(this)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.addJavascriptInterface(Bridge(), "App")
-        web.loadUrl("file:///android_asset/index.html")
-        setContentView(web)
+    @Volatile private var loginHandled = false
+    @Volatile private var capturedAuth = ""
+    @Volatile private var capturedProfile = ""
+    @Volatile private var capturedBase = ""
+
+    private val apiUrls = java.util.Collections.synchronizedSet(linkedSetOf<String>())
+    private val prefs by lazy { getSharedPreferences("d", MODE_PRIVATE) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        applySystemBars(prefs.getString("theme", "noir") != "chalk")
+
+        root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#0D0E12"))
+            setOnApplyWindowInsetsListener { v, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    v.setPadding(b.left, b.top, b.right, b.bottom)
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.setPadding(
+                        insets.systemWindowInsetLeft,
+                        insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight,
+                        insets.systemWindowInsetBottom
+                    )
+                }
+                insets
+            }
+        }
+
+        web = WebView(this).apply {
+            setBackgroundColor(Color.parseColor("#0D0E12"))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addJavascriptInterface(Bridge(), "App")
+            loadUrl("file:///android_asset/index.html")
+        }
+
+        root.addView(
+            web,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        setContentView(root)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySystemBars(dark: Boolean) {
+        val bg = Color.parseColor(if (dark) "#0D0E12" else "#F2EEE6")
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = bg
+            window.navigationBarColor = bg
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.let { c ->
+                val flags = if (dark) 0 else (
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    )
+                c.setSystemBarsAppearance(
+                    flags,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                )
+            }
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
+        if (::root.isInitialized) root.setBackgroundColor(bg)
+        if (::web.isInitialized) web.setBackgroundColor(bg)
     }
 
     inner class Bridge {
-        @JavascriptInterface fun data(): String = prefs.getString("data", "{}")!!
-        @JavascriptInterface fun login() = runOnUiThread { openLogin() }
-        @JavascriptInterface fun sync() { thread { load() } }
-    }
+        @JavascriptInterface fun data(): String = prefs.getString("data", "{}") ?: "{}"
 
-    private fun openLogin() {
-        apiUrls.clear()
-        val w = WebView(this)
-        w.settings.javaScriptEnabled = true
-        w.settings.domStorageEnabled = true
-        w.webViewClient = object : WebViewClient() {
-            override fun doUpdateVisitedHistory(v: WebView, url: String, r: Boolean) = check()
-            override fun onPageFinished(v: WebView, url: String) = check()
-            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                val u = r.url.toString()
-                if (!u.endsWith(".js") && !u.endsWith(".css") && !u.endsWith(".png") && !u.endsWith(".svg") && !u.endsWith(".woff2")) {
-                    if (u.contains("edurb.ru") || u.contains("/api/") || u.contains("family") || u.contains("profile") || u.contains("marks") || u.contains("events")) {
-                        apiUrls.add(u.substringBefore("?"))
-                    }
-                }
-                return super.shouldInterceptRequest(v, r)
+        @JavascriptInterface fun doneList(): String = prefs.getString("done_hw", "[]") ?: "[]"
+
+        @JavascriptInterface fun saveDone(json: String) {
+            prefs.edit().putString("done_hw", json).apply()
+            DiaryWidget.updateAll(this@MainActivity)
+        }
+
+        @JavascriptInterface fun theme(): String = prefs.getString("theme", "noir") ?: "noir"
+
+        @JavascriptInterface fun saveTheme(t: String) {
+            prefs.edit().putString("theme", t).apply()
+            runOnUiThread { applySystemBars(t != "chalk") }
+        }
+
+        @JavascriptInterface fun login() = runOnUiThread { openLogin() }
+
+        @JavascriptInterface fun sync() = runSync()
+
+        @JavascriptInterface fun setChild(index: Int) {
+            prefs.edit().putInt("child_idx", index).apply()
+            runSync()
+        }
+
+        @JavascriptInterface fun hasToken(): Boolean =
+            !prefs.getString("token", "").isNullOrEmpty()
+
+        @JavascriptInterface fun diagnostics(): String {
+            val tok = prefs.getString("token", "") ?: ""
+            val masked = if (tok.length > 10) "${tok.take(5)}…${tok.takeLast(4)}" else if (tok.isNotEmpty()) "установлен" else "нет"
+            return JSONObject()
+                .put("baseUrl", prefs.getString("base_url", DiaryApi.DEFAULT_BASE))
+                .put("token", masked)
+                .put("profileId", prefs.getString("profile_id", ""))
+                .put("lastError", prefs.getString("last_error", ""))
+                .put("urls", prefs.getString("api_urls", ""))
+                .toString()
+        }
+
+        @JavascriptInterface fun copyText(text: String) {
+            runOnUiThread {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("diary", text))
             }
         }
-        login = w
-        setContentView(w)
-        w.loadUrl("https://edurb.ru")
+
+        @JavascriptInterface fun logout() {
+            runOnUiThread {
+                prefs.edit()
+                    .remove("token")
+                    .remove("extra_cookie")
+                    .remove("profile_id")
+                    .remove("base_url")
+                    .remove("data")
+                    .remove("done_hw")
+                    .remove("last_error")
+                    .apply()
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+                DiaryWidget.updateAll(this@MainActivity)
+                js("render();toast('Вы вышли из аккаунта')")
+            }
+        }
     }
 
-    private fun check() {
-        val cookies = CookieManager.getInstance().getCookie("https://edurb.ru") ?: return
-        val token = cookies.split("; ").firstOrNull { it.startsWith("aupd_token=") }?.substringAfter("=") ?: return
-        if (login == null) return
-        prefs.edit().putString("token", token).apply()
+    private fun runSync() {
+        js("setSyncing(true)")
+        thread {
+            val res = DiaryApi.sync(this)
+            js("setSyncing(false)")
+            if (res.isSuccess) {
+                js("render();toast('Обновлено')")
+            } else {
+                val msg = res.exceptionOrNull()?.message ?: "Нет связи"
+                js("toast(${JSONObject.quote(msg)})")
+            }
+        }
     }
 
-    private fun closeLogin() { login = null; setContentView(web) }
+    private fun dp(v: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+    private fun openLogin() {
+        closeLogin()
+        loginHandled = false
+        capturedAuth = ""
+        capturedProfile = ""
+        capturedBase = ""
+        apiUrls.clear()
+
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0D0E12"))
+        }
+
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#14161B"))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+
+        val backBtn = TextView(this).apply {
+            text = "← Закрыть"
+            setTextColor(Color.parseColor("#F4F1EA"))
+            textSize = 13f
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener { closeLogin() }
+        }
+
+        val title = TextView(this).apply {
+            text = "dnevnik.edurb.ru"
+            setTextColor(Color.parseColor("#9DA3AE"))
+            textSize = 12f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val doneBtn = TextView(this).apply {
+            text = "Готово ✓"
+            setTextColor(Color.parseColor("#0D0E12"))
+            textSize = 12f
+            setBackgroundColor(Color.parseColor("#C8FF00"))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setOnClickListener { tryFinishLogin(loginWeb?.url ?: "", force = true) }
+        }
+
+        bar.addView(backBtn)
+        bar.addView(title)
+        bar.addView(doneBtn)
+
+        val w = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            // Убираем маркер "; wv", чтобы ЕСИА/Госуслуги не блокировали WebView
+            settings.userAgentString = settings.userAgentString
+                .replace("; wv", "")
+                .replace("Version/4.0 ", "")
+
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+            webViewClient = object : WebViewClient() {
+                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                    runOnUiThread { title.text = hostOf(url) }
+                    tryFinishLogin(url, force = false)
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    runOnUiThread { title.text = hostOf(url) }
+                    CookieManager.getInstance().flush()
+                    tryFinishLogin(url, force = false)
+                }
+
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    val u = request.url.toString()
+                    val clean = u.substringBefore("?").lowercase(Locale.US)
+                    val isStatic = clean.endsWith(".js") || clean.endsWith(".css") ||
+                        clean.endsWith(".png") || clean.endsWith(".jpg") ||
+                        clean.endsWith(".jpeg") || clean.endsWith(".svg") ||
+                        clean.endsWith(".woff") || clean.endsWith(".woff2") ||
+                        clean.endsWith(".ico") || clean.endsWith(".webp") ||
+                        clean.endsWith(".map")
+                    val isNoise = clean.contains("metrika") || clean.contains("yandex") ||
+                        clean.contains("google") || clean.contains("fonts.")
+
+                    if (!isStatic && !isNoise && apiUrls.size < 60 &&
+                        (clean.contains("edurb.ru") || clean.contains("/api/") ||
+                            clean.contains("family") || clean.contains("eventcalendar"))
+                    ) {
+                        apiUrls.add(u.substringBefore("?"))
+                    }
+
+                    val headers = request.requestHeaders ?: emptyMap()
+                    for ((k, v) in headers) {
+                        when (k.lowercase(Locale.US)) {
+                            "authorization" -> if (v.startsWith("Bearer ", ignoreCase = true) && v.length > 20) {
+                                capturedAuth = v.substring(7).trim()
+                            }
+                            "auth-token" -> if (v.length > 15) {
+                                capturedAuth = v.trim()
+                            }
+                            "profile-id" -> if (v.isNotBlank()) {
+                                capturedProfile = v.trim()
+                            }
+                        }
+                    }
+
+                    val host = request.url.host ?: ""
+                    if (host.contains("edurb.ru") &&
+                        (clean.contains("/api/family/") || clean.contains("/api/eventcalendar/") || clean.contains("/family/"))
+                    ) {
+                        capturedBase = "${request.url.scheme ?: "https"}://$host"
+                    }
+
+                    return null
+                }
+            }
+        }
+
+        wrap.addView(
+            bar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        wrap.addView(
+            w,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        loginWrap = wrap
+        loginWeb = w
+        root.addView(
+            wrap,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        w.loadUrl(DiaryApi.DEFAULT_BASE)
+    }
+
+    private fun hostOf(url: String): String =
+        try { URL(url).host.ifEmpty { "Вход" } } catch (_: Exception) { "Вход" }
+
+    private fun extractToken(cookieHeader: String): String {
+        val keys = listOf("aupd_token", "aupd-token", "auth_token", "access_token")
+        val pairs = cookieHeader.split(";").map { it.trim() }
+        for (key in keys) {
+            val found = pairs.firstOrNull { it.startsWith("$key=") }?.substringAfter("=")?.trim()
+            if (!found.isNullOrEmpty() && found != "null" && found != "undefined") return found
+        }
+        return ""
+    }
+
+    private fun tryFinishLogin(currentUrl: String, force: Boolean) {
+        if (loginHandled || loginWeb == null) return
+        val lower = currentUrl.lowercase(Locale.US)
+        val onAuthGate = lower.contains("gosuslugi.ru") || lower.contains("/esia")
+        if (onAuthGate && !force) return
+
+        val cm = CookieManager.getInstance()
+        val cookieSources = listOf(currentUrl, DiaryApi.DEFAULT_BASE, "https://edurb.ru")
+            .filter { it.startsWith("http") }
+            .distinct()
+
+        var bestToken = capturedAuth
+        var bestCookie = ""
+        for (src in cookieSources) {
+            val c = cm.getCookie(src).orEmpty()
+            if (c.isNotEmpty() && bestCookie.isEmpty()) bestCookie = c
+            val t = extractToken(c)
+            if (t.isNotEmpty()) {
+                bestToken = t
+                bestCookie = c
+                break
+            }
+        }
+
+        if (bestToken.isEmpty() && !force) return
+        if (bestToken.isEmpty() && bestCookie.isEmpty()) {
+            js("toast('Сначала войдите через Госуслуги')")
+            return
+        }
+
+        loginHandled = true
+        cm.flush()
+
+        val chosenBase = when {
+            capturedBase.isNotEmpty() -> capturedBase
+            lower.contains("dnevnik.edurb.ru") -> DiaryApi.DEFAULT_BASE
+            lower.contains("edurb.ru") -> "https://${hostOf(currentUrl)}"
+            else -> DiaryApi.DEFAULT_BASE
+        }
+
+        prefs.edit()
+            .putString("token", bestToken)
+            .putString("extra_cookie", bestCookie)
+            .putString("base_url", chosenBase)
+            .apply {
+                if (capturedProfile.isNotEmpty()) putString("profile_id", capturedProfile)
+                putString("api_urls", apiUrls.joinToString("\n"))
+            }
+            .apply()
+
+        runOnUiThread {
+            closeLogin()
+            js("toast('Вход выполнен, загружаю…')")
+            runSync()
+        }
+    }
+
+    private fun closeLogin() {
+        loginWrap?.let { wrap ->
+            root.removeView(wrap)
+        }
+        loginWeb?.let { w ->
+            w.stopLoading()
+            w.destroy()
+        }
+        loginWrap = null
+        loginWeb = null
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (login != null) {
-            val found = apiUrls.joinToString("\n")
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Найденные адреса")
-                .setMessage(found.ifEmpty { "Пусто" })
-                .setPositiveButton("Копировать") { _, _ ->
-                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("urls", found))
-                    closeLogin()
-                }
-                .setNegativeButton("Закрыть") { _, _ -> closeLogin() }
-                .show()
-        } else super.onBackPressed()
-    }
-
-    private fun get(path: String, profile: String = ""): JSONObject {
-        val token = prefs.getString("token", "")!!
-        val c = URL("https://edurb.ru$path").openConnection() as HttpURLConnection
-        c.connectTimeout = 15000
-        c.readTimeout = 15000
-        c.setRequestProperty("Authorization", "Bearer $token")
-        c.setRequestProperty("auth-token", token)
-        c.setRequestProperty("X-mes-subsystem", "familyweb")
-        if (profile.isNotEmpty()) c.setRequestProperty("Profile-Id", profile)
-        if (c.responseCode != 200) error("Ошибка ${c.responseCode} на $path")
-        return JSONObject(c.inputStream.bufferedReader().readText())
-    }
-
-    private fun JSONArray?.objects() = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
-    private fun JSONObject.first(vararg keys: String) = keys.map { if (isNull(it)) "" else optString(it) }.firstOrNull { it.isNotEmpty() } ?: ""
-
-    private fun load() {
-        try {
-            val p = get("/api/family/web/v1/profile")
-            val me = p.getJSONObject("profile")
-            val child = p.getJSONArray("children").getJSONObject(0)
-            val pid = me.getString("id")
-            val sid = child.getString("id")
-            val now = LocalDate.now()
-            val monday = now.with(DayOfWeek.MONDAY)
-            val events = get("/api/eventcalendar/v1/api/events?person_ids=${child.getString("contingent_guid")}&begin_date=$monday&end_date=${monday.plusDays(13)}&expand=homework,marks", pid)
-            val lessons = events.optJSONArray("response").objects().sortedBy { it.optString("start_at") }.map {
-                JSONObject().put("date", it.optString("start_at").take(10))
-                    .put("time", it.optString("start_at").drop(11).take(5))
-                    .put("subject", it.first("subject_name", "title"))
-                    .put("room", it.first("room_number", "room_name"))
-            }
-            val marks = get("/api/family/web/v1/marks?student_id=$sid&from=${now.minusDays(30)}&to=$now", pid)
-                .optJSONArray("payload").objects().sortedByDescending { it.optString("date") }.map {
-                    JSONObject().put("date", it.optString("date")).put("subject", it.first("subject_name")).put("value", it.first("value"))
-                }
-            val hw = get("/api/family/web/v1/homeworks?student_id=$sid&from=$now&to=${now.plusDays(14)}", pid)
-                .optJSONArray("payload").objects().map {
-                    JSONObject().put("date", it.first("date", "date_prepared_for").take(10))
-                        .put("subject", it.first("subject_name")).put("text", it.first("description", "homework"))
-                }
-            val data = JSONObject()
-                .put("name", "${me.first("first_name")} ${me.first("last_name")}".trim())
-                .put("lessons", JSONArray(lessons)).put("marks", JSONArray(marks)).put("hw", JSONArray(hw))
-            prefs.edit().putString("data", data.toString()).apply()
-            val m = AppWidgetManager.getInstance(this)
-            DiaryWidget().onUpdate(this, m, m.getAppWidgetIds(ComponentName(this, DiaryWidget::class.java)))
-            js("render();toast('Обновлено')")
-        } catch (e: Exception) {
-            js("toast(${JSONObject.quote(e.message ?: "Нет связи")})")
+        val w = loginWeb
+        if (w != null) {
+            if (w.canGoBack()) w.goBack() else closeLogin()
+        } else {
+            super.onBackPressed()
         }
     }
 
-    private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+    override fun onDestroy() {
+        closeLogin()
+        web.destroy()
+        super.onDestroy()
+    }
+
+    private fun js(code: String) = runOnUiThread {
+        web.evaluateJavascript(code, null)
+    }
+}
+
+object DiaryApi {
+    const val DEFAULT_BASE = "https://dnevnik.edurb.ru"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
+
+    private fun fmtDate(cal: Calendar): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private fun requestRaw(
+        baseUrl: String,
+        path: String,
+        token: String,
+        extraCookie: String,
+        profileId: String
+    ): Pair<Int, String> {
+        val conn = URL("$baseUrl$path").openConnection() as HttpURLConnection
+        return try {
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 15000
+            conn.readTimeout = 15000
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("Accept", "application/json, text/plain, */*")
+            conn.setRequestProperty("X-mes-subsystem", "familyweb")
+            if (token.isNotEmpty()) {
+                conn.setRequestProperty("Authorization", "Bearer $token")
+                conn.setRequestProperty("auth-token", token)
+            }
+            val cookie = when {
+                extraCookie.isNotEmpty() -> extraCookie
+                token.isNotEmpty() -> "aupd_token=$token"
+                else -> ""
+            }
+            if (cookie.isNotEmpty()) conn.setRequestProperty("Cookie", cookie)
+            if (profileId.isNotEmpty()) conn.setRequestProperty("Profile-Id", profileId)
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            code to body
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchFirstOk(
+        bases: List<String>,
+        paths: List<String>,
+        token: String,
+        extraCookie: String,
+        profileId: String
+    ): Triple<String, String, String>? {
+        var lastErr = ""
+        for (base in bases) {
+            for (path in paths) {
+                try {
+                    val (code, body) = requestRaw(base, path, token, extraCookie, profileId)
+                    if (code in 200..299 && body.trimStart().let { it.startsWith("{") || it.startsWith("[") }) {
+                        return Triple(base, path, body)
+                    }
+                    lastErr = if (code == 401 || code == 403) {
+                        "Сессия истекла (HTTP $code) — войдите снова"
+                    } else {
+                        "HTTP $code на $base$path"
+                    }
+                } catch (e: Exception) {
+                    lastErr = "${e.javaClass.simpleName}: ${e.message}"
+                }
+            }
+        }
+        if (lastErr.isNotEmpty()) throw RuntimeException(lastErr)
+        return null
+    }
+
+    private fun JSONArray?.objects(): List<JSONObject> =
+        if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+    private fun JSONObject.first(vararg keys: String): String {
+        for (k in keys) {
+            if (!has(k) || isNull(k)) continue
+            val v = opt(k)
+            val s = when (v) {
+                is String -> v.trim()
+                is Number, is Boolean -> v.toString()
+                else -> ""
+            }
+            if (s.isNotEmpty() && s != "null") return s
+        }
+        return ""
+    }
+
+    private fun extractArray(raw: String, vararg keys: String): List<JSONObject> {
+        val t = raw.trim()
+        if (t.startsWith("[")) return JSONArray(t).objects()
+        if (!t.startsWith("{")) return emptyList()
+        val obj = JSONObject(t)
+        for (k in keys) {
+            val arr = obj.optJSONArray(k)
+            if (arr != null) return arr.objects()
+        }
+        return emptyList()
+    }
+
+    private fun extractHwText(obj: JSONObject): String {
+        val direct = obj.first("description", "homework", "text")
+        if (direct.isNotEmpty()) return direct
+        obj.optJSONObject("homework_entry")?.let { e ->
+            val t = e.first("description", "homework")
+            if (t.isNotEmpty()) return t
+        }
+        return ""
+    }
+
+    fun sync(ctx: Context): Result<JSONObject> = runCatching {
+        val p = prefs(ctx)
+        val token = p.getString("token", "").orEmpty()
+        val extraCookie = p.getString("extra_cookie", "").orEmpty()
+        if (token.isEmpty() && extraCookie.isEmpty()) {
+            error("Сначала войдите в дневник")
+        }
+
+        val savedBase = p.getString("base_url", DEFAULT_BASE).orEmpty().ifEmpty { DEFAULT_BASE }
+        val savedPid = p.getString("profile_id", "").orEmpty()
+        val bases = listOf(savedBase, DEFAULT_BASE, "https://edurb.ru").distinct()
+
+        val profileHit = fetchFirstOk(
+            bases,
+            listOf(
+                "/api/family/web/v1/profile",
+                "/api/family/mobile/v1/profile",
+                "/family/mobile/v1/profile"
+            ),
+            token, extraCookie, savedPid
+        ) ?: error("Профиль не найден")
+
+        val activeBase = profileHit.first
+        p.edit().putString("base_url", activeBase).apply()
+
+        val profileJson = JSONObject(profileHit.third)
+        val me = profileJson.optJSONObject("profile") ?: profileJson
+        val childrenRaw = profileJson.optJSONArray("children").objects()
+        val childIdx = if (childrenRaw.isNotEmpty()) {
+            p.getInt("child_idx", 0).coerceIn(0, childrenRaw.lastIndex)
+        } else 0
+        val child = if (childrenRaw.isNotEmpty()) childrenRaw[childIdx] else me
+
+        val pid = me.first("id", "profile_id").ifEmpty { savedPid }
+        val sid = child.first("id", "student_id")
+        val guid = child.first("contingent_guid", "person_id", "guid")
+        if (pid.isNotEmpty()) p.edit().putString("profile_id", pid).apply()
+
+        val childrenOut = JSONArray()
+        childrenRaw.forEachIndexed { idx, c ->
+            val cname = "${c.first("first_name")} ${c.first("last_name")}".trim()
+                .ifEmpty { c.first("short_name", "name").ifEmpty { "Ученик ${idx + 1}" } }
+            childrenOut.put(
+                JSONObject()
+                    .put("id", c.first("id"))
+                    .put("name", cname)
+                    .put("class_name", c.first("class_name", "class_level_name"))
+            )
+        }
+
+        // Даты через Calendar (работает на любом Android API)
+        val today = Calendar.getInstance()
+        val monday = (today.clone() as Calendar).apply {
+            val dow = get(Calendar.DAY_OF_WEEK)
+            val diff = if (dow == Calendar.SUNDAY) -6 else Calendar.MONDAY - dow
+            add(Calendar.DAY_OF_MONTH, diff)
+        }
+        val endEvents = (monday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 13) }
+        val marksFrom = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -60) }
+        val hwTo = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 14) }
+
+        val lessonsList = mutableListOf<JSONObject>()
+        val marksList = mutableListOf<JSONObject>()
+        val hwList = mutableListOf<JSONObject>()
+        val hwKeys = mutableSetOf<String>()
+
+        // 1. Расписание + встроенные ДЗ/оценки
+        if (guid.isNotEmpty()) {
+            runCatching {
+                val evHit = fetchFirstOk(
+                    listOf(activeBase),
+                    listOf(
+                        "/api/eventcalendar/v1/api/events?person_ids=${enc(guid)}&begin_date=${fmtDate(monday)}&end_date=${fmtDate(endEvents)}&expand=homework,marks"
+                    ),
+                    token, extraCookie, pid
+                )
+                if (evHit != null) {
+                    val events = extractArray(evHit.third, "response", "payload", "items")
+                        .sortedBy { it.first("start_at", "date") }
+
+                    for (ev in events) {
+                        val startRaw = ev.first("start_at", "start")
+                        val finishRaw = ev.first("finish_at", "end_at", "end")
+                        val date = startRaw.take(10).ifEmpty { ev.first("date").take(10) }
+                        val time = if (startRaw.length >= 16) startRaw.substring(11, 16) else ""
+                        val endTime = if (finishRaw.length >= 16) finishRaw.substring(11, 16) else ""
+                        val subject = ev.first("subject_name", "title", "name")
+                            .ifEmpty { ev.optJSONObject("subject")?.first("name").orEmpty() }
+                        val room = ev.first("room_number", "room_name", "room")
+                        val teacher = ev.first("teacher_name", "author_name")
+
+                        var inlineHw = ""
+                        val hwField = ev.opt("homework")
+                        when (hwField) {
+                            is String -> inlineHw = hwField.trim()
+                            is JSONObject -> inlineHw = extractHwText(hwField)
+                            is JSONArray -> {
+                                inlineHw = hwField.objects()
+                                    .mapNotNull { h ->
+                                        val txt = extractHwText(h)
+                                            .ifEmpty { h.optJSONArray("descriptions")?.optString(0).orEmpty() }
+                                        txt.takeIf { it.isNotEmpty() }
+                                    }.joinToString(" • ")
+                            }
+                        }
+
+                        val inlineMarks = JSONArray()
+                        val evMarks = ev.optJSONArray("marks").objects()
+                        for (m in evMarks) {
+                            val valStr = m.first("value", "grade")
+                            if (valStr.isNotEmpty()) {
+                                inlineMarks.put(
+                                    JSONObject()
+                                        .put("value", valStr)
+                                        .put("weight", m.optInt("weight", 1).coerceAtLeast(1))
+                                        .put("comment", m.first("comment"))
+                                )
+                            }
+                        }
+
+                        if (subject.isNotEmpty() && date.isNotEmpty()) {
+                            lessonsList.add(
+                                JSONObject()
+                                    .put("date", date)
+                                    .put("time", time)
+                                    .put("end_time", endTime)
+                                    .put("subject", subject)
+                                    .put("room", room)
+                                    .put("teacher", teacher)
+                                    .put("hw", inlineHw)
+                                    .put("marks", inlineMarks)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Оценки
+        if (sid.isNotEmpty()) {
+            runCatching {
+                val mHit = fetchFirstOk(
+                    listOf(activeBase),
+                    listOf(
+                        "/api/family/web/v1/marks?student_id=${enc(sid)}&from=${fmtDate(marksFrom)}&to=${fmtDate(today)}",
+                        "/api/family/mobile/v1/marks?student_id=${enc(sid)}&from=${fmtDate(marksFrom)}&to=${fmtDate(today)}"
+                    ),
+                    token, extraCookie, pid
+                )
+                if (mHit != null) {
+                    val items = extractArray(mHit.third, "payload", "response", "items")
+                        .sortedByDescending { it.first("date", "created_at") }
+                    for (m in items) {
+                        val v = m.first("value", "grade")
+                        if (v.isEmpty()) continue
+                        val isPoint = m.optBoolean("is_point", false) || v == "•" || v == "."
+                        marksList.add(
+                            JSONObject()
+                                .put("date", m.first("date", "created_at").take(10))
+                                .put("subject", m.first("subject_name").ifEmpty { "Предмет" })
+                                .put("value", v)
+                                .put("weight", m.optInt("weight", 1).coerceAtLeast(1))
+                                .put("comment", m.first("comment"))
+                                .put("control", m.first("control_form_name"))
+                                .put("is_point", isPoint)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Домашние задания
+        if (sid.isNotEmpty()) {
+            runCatching {
+                val hHit = fetchFirstOk(
+                    listOf(activeBase),
+                    listOf(
+                        "/api/family/web/v1/homeworks?student_id=${enc(sid)}&from=${fmtDate(today)}&to=${fmtDate(hwTo)}",
+                        "/api/family/mobile/v1/homeworks?student_id=${enc(sid)}&from=${fmtDate(today)}&to=${fmtDate(hwTo)}"
+                    ),
+                    token, extraCookie, pid
+                )
+                if (hHit != null) {
+                    val items = extractArray(hHit.third, "payload", "response", "items")
+                    for (h in items) {
+                        val date = h.first("date_prepared_for", "date", "date_assigned_on").take(10)
+                        val subject = h.first("subject_name").ifEmpty { "Предмет" }
+                        val text = extractHwText(h)
+                        if (text.isEmpty()) continue
+                        val key = "${date}_${subject}_${text.take(40).hashCode()}"
+                        if (hwKeys.add(key)) {
+                            hwList.add(
+                                JSONObject()
+                                    .put("id", key)
+                                    .put("date", date)
+                                    .put("subject", subject)
+                                    .put("text", text)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Если отдельный эндпоинт ДЗ вернул пусто, добираем из расписания
+        if (hwList.isEmpty()) {
+            val todayStr = fmtDate(today)
+            for (l in lessonsList) {
+                val txt = l.optString("hw")
+                val date = l.optString("date")
+                val subj = l.optString("subject")
+                if (txt.isNotEmpty() && date >= todayStr) {
+                    val key = "${date}_${subj}_${txt.take(40).hashCode()}"
+                    if (hwKeys.add(key)) {
+                        hwList.add(
+                            JSONObject()
+                                .put("id", key)
+                                .put("date", date)
+                                .put("subject", subj)
+                                .put("text", txt)
+                        )
+                    }
+                }
+            }
+        }
+
+        // То же для оценок — fallback из расписания
+        if (marksList.isEmpty()) {
+            for (l in lessonsList) {
+                val subj = l.optString("subject")
+                val date = l.optString("date")
+                for (m in l.optJSONArray("marks").objects()) {
+                    val v = m.optString("value")
+                    marksList.add(
+                        JSONObject()
+                            .put("date", date)
+                            .put("subject", subj)
+                            .put("value", v)
+                            .put("weight", m.optInt("weight", 1))
+                            .put("comment", m.optString("comment"))
+                            .put("control", "")
+                            .put("is_point", v == "•" || v == ".")
+                    )
+                }
+            }
+        }
+
+        val displayName = "${child.first("first_name")} ${child.first("last_name")}".trim()
+            .ifEmpty { "${me.first("first_name")} ${me.first("last_name")}".trim() }
+            .ifEmpty { "Ученик" }
+
+        val data = JSONObject()
+            .put("updated_at", System.currentTimeMillis())
+            .put("is_demo", false)
+            .put("name", displayName)
+            .put("role", if (childrenRaw.isNotEmpty()) "parent" else "student")
+            .put("child_idx", childIdx)
+            .put("children", childrenOut)
+            .put("lessons", JSONArray(lessonsList))
+            .put("marks", JSONArray(marksList))
+            .put("hw", JSONArray(hwList.sortedBy { it.optString("date") }))
+
+        p.edit()
+            .putString("data", data.toString())
+            .putString("last_error", "")
+            .apply()
+
+        DiaryWidget.updateAll(ctx)
+        data
+    }.onFailure { err ->
+        prefs(ctx).edit().putString("last_error", err.message ?: "Ошибка").apply()
+    }
 }
