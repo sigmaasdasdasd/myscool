@@ -9,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -97,6 +98,7 @@ class MainActivity : Activity() {
         setContentView(root)
         // API 30+ needs a created DecorView before reading WindowInsetsController.
         applySystemBars(prefs.getString("theme", "noir") != "chalk")
+        DiaryReminders.schedule(this)
     }
 
     override fun onResume() {
@@ -136,6 +138,44 @@ class MainActivity : Activity() {
                 val parsed = JSONObject(json)
                 prefs.edit().putString("data", parsed.toString()).apply()
                 DiaryWidget.updateAll(this@MainActivity)
+                DiaryReminders.schedule(this@MainActivity)
+            }
+        }
+
+        @JavascriptInterface fun extras(): String = prefs.getString("extras", "{}") ?: "{}"
+
+        @JavascriptInterface fun saveExtras(json: String) {
+            runCatching { prefs.edit().putString("extras", JSONObject(json).toString()).apply() }
+        }
+
+        @JavascriptInterface fun reminderSettings(): String = JSONObject()
+            .put("enabled", prefs.getBoolean("reminders_enabled", false))
+            .put("minutes", prefs.getInt("reminder_minutes", 10))
+            .toString()
+
+        @JavascriptInterface fun setReminders(enabled: Boolean, minutes: Int) {
+            prefs.edit()
+                .putBoolean("reminders_enabled", enabled)
+                .putInt("reminder_minutes", minutes.coerceIn(5, 30))
+                .apply()
+            if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runOnUiThread { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4201) }
+            } else {
+                DiaryReminders.schedule(this@MainActivity)
+            }
+        }
+
+        @JavascriptInterface fun openExternal(url: String) {
+            runOnUiThread {
+                val uri = runCatching { Uri.parse(url) }.getOrNull()
+                if (uri != null && uri.scheme == "https" && uri.host == "chatgpt.com") {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                        .onFailure { js("toast('Не удалось открыть ChatGPT')") }
+                } else {
+                    js("toast('Разрешена только ссылка на ChatGPT')")
+                }
             }
         }
 
@@ -525,6 +565,18 @@ class MainActivity : Activity() {
             if (w.canGoBack()) w.goBack() else closeLogin()
         } else {
             super.onBackPressed()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4201) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                DiaryReminders.schedule(this)
+                js("toast('Напоминания включены')")
+            } else {
+                js("toast('Разреши уведомления в настройках Android')")
+            }
         }
     }
 
