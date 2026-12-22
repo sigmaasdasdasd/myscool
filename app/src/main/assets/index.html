@@ -338,6 +338,32 @@
   .dock-btn { padding:9px 2px; font-size:10px; }
   .dock-btn .ic { font-size:15px; }
   @media (max-width:360px) { .dock-btn { font-size:9px; } .dock-btn .ic { font-size:14px; } .week-days { gap:3px; } .week-day { padding:8px 1px; } }
+  .chat-list { display:flex; flex-direction:column; gap:9px; max-height:46vh; overflow:auto; padding:2px 1px 8px; }
+  .chat-message { display:flex; gap:8px; align-items:flex-start; animation:rise-in .22s ease both; }
+  .chat-message.user { flex-direction:row-reverse; }
+  .chat-avatar { flex:0 0 28px; height:28px; border-radius:10px; display:grid; place-items:center; background:var(--card2); border:1px solid var(--line); font-size:13px; }
+  .chat-bubble { max-width:88%; border:1px solid var(--line); border-radius:15px; padding:10px 12px; background:var(--card2); font-size:12px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .chat-message.user .chat-bubble { background:var(--accent); color:var(--accent-ink); border-color:transparent; }
+  .chat-message.error .chat-bubble { border-color:var(--coral); color:var(--coral); }
+  .swatch-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .swatch { width:32px; height:32px; border-radius:50%; border:2px solid var(--line); cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,.14); }
+  .swatch.active { outline:2px solid var(--ink); outline-offset:3px; }
+  .setting-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .setting-row:first-child { border-top:0; }
+  .setting-row b { display:block; font-size:12px; }
+  .setting-row small { display:block; color:var(--muted); font-size:10px; margin-top:3px; }
+  .focus-face { text-align:center; padding:18px 10px; border:1px solid var(--line); background:linear-gradient(145deg,var(--card),var(--card2)); border-radius:20px; }
+  .focus-clock { font-size:42px; font-weight:900; letter-spacing:-.06em; }
+  .focus-ring { width:130px; height:130px; margin:0 auto 8px; border:7px solid var(--line); border-top-color:var(--accent); border-radius:50%; display:grid; place-items:center; box-shadow:0 0 22px color-mix(in srgb,var(--accent) 20%,transparent); }
+  .premium-card { position:relative; overflow:hidden; }
+  .premium-card::after { content:''; position:absolute; inset:-60% auto auto -30%; width:65%; height:220%; transform:rotate(25deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.045),transparent); pointer-events:none; }
+  @keyframes rise-in { from { opacity:0; transform:translateY(9px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
+  @keyframes glow-pulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent); } 50% { box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 15%,transparent); } }
+  .ticket,.card,.hw-item,.achievement { animation:rise-in .3s ease both; }
+  .live-dot { animation:glow-pulse 2.6s ease-in-out infinite; }
+  body.compact-ui .card { padding:11px; border-radius:15px; margin-bottom:8px; }
+  body.compact-ui .lesson-card { padding:9px 11px; border-radius:14px; }
+  body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -386,7 +412,14 @@
     simQueue: [],
     showDiag: false,
     toastTimer: null,
-    extras: {events:[], customHw:[]},
+    extras: {events:[], customHw:[], focusSessions:0},
+    appearance: {appAccent:'#C8FF00',widgetAccent:'#C8FF00',widgetStyle:'dark',density:'normal',fontScale:100,animations:true,showGpa:true,showNext:true},
+    aiMessages: [],
+    aiBusy: false,
+    aiError: '',
+    focusRemaining: 25*60,
+    focusRunning: false,
+    focusTimer: null,
     weekOffset: 0,
     calendarMonth: todayIso().slice(0,7),
     calendarDay: todayIso(),
@@ -453,17 +486,99 @@
     try { state.extras = JSON.parse(er || '{}'); } catch(e) { state.extras = {}; }
     if (!Array.isArray(state.extras.events)) state.extras.events = [];
     if (!Array.isArray(state.extras.customHw)) state.extras.customHw = [];
+    if (!Number.isFinite(state.extras.focusSessions)) state.extras.focusSessions = 0;
+    var ar='{}';
+    try { ar=hasBridge&&typeof App.appearance==='function'?App.appearance():(localStorage.getItem('diary_appearance')||'{}'); } catch(e) {}
+    try { state.appearance=Object.assign(state.appearance,JSON.parse(ar||'{}')); } catch(e) {}
     var theme = hasBridge ? App.theme() : (localStorage.getItem('diary_theme') || 'noir');
     document.body.classList.remove('chalk','theme-ocean','theme-violet');
     document.body.classList.toggle('chalk', theme === 'chalk');
     document.body.classList.toggle('theme-ocean', theme === 'ocean');
     document.body.classList.toggle('theme-violet', theme === 'violet');
+    applyAppearance();
   }
 
   function saveExtras(){
     var raw = JSON.stringify(state.extras);
     if (hasBridge && typeof App.saveExtras === 'function') App.saveExtras(raw);
     else localStorage.setItem('diary_extras', raw);
+  }
+  function validHex(v){ return /^#[0-9a-f]{6}$/i.test(String(v||'')); }
+  function applyAppearance(){
+    var a=state.appearance||{};
+    var accent=validHex(a.appAccent)?a.appAccent:'#C8FF00';
+    document.documentElement.style.setProperty('--accent',accent);
+    document.documentElement.style.setProperty('--accent-ink','#101216');
+    document.body.classList.toggle('compact-ui',a.density==='compact');
+    document.body.classList.toggle('no-motion',a.animations===false);
+    document.body.style.fontSize=(Number(a.fontScale)||100)+'%';
+  }
+  function saveAppearance(){
+    applyAppearance();
+    var raw=JSON.stringify(state.appearance);
+    if(hasBridge&&typeof App.saveAppearance==='function') App.saveAppearance(raw);
+    else localStorage.setItem('diary_appearance',raw);
+    render();
+  }
+  function assistantConfig(){
+    try { return JSON.parse(hasBridge&&typeof App.assistantConfig==='function'?App.assistantConfig():'{}'); }
+    catch(e){return {};}
+  }
+  function saveAssistantConfig(){
+    var endpoint=(document.getElementById('aiEndpoint')||{}).value||'https://api.openai.com/v1/chat/completions';
+    var model=(document.getElementById('aiModel')||{}).value||'gpt-4o-mini';
+    var key=(document.getElementById('aiKey')||{}).value||'';
+    if(!hasBridge||typeof App.saveAssistantConfig!=='function'){toast('Настройка API доступна в Android-приложении');return;}
+    var ok=App.saveAssistantConfig(endpoint,model,key);
+    if(ok){toast(key.trim()?'Настройки и ключ сохранены':'Настройки сохранены');render();}
+    else toast('Проверь HTTPS-адрес и название модели');
+  }
+  function sendAssistant(){
+    var field=document.getElementById('aiQuestion');
+    var question=(field&&field.value||'').trim();
+    if(!question||state.aiBusy)return;
+    if(!hasBridge||typeof App.askAssistant!=='function'){toast('Чат работает в Android-приложении');return;}
+    var context=[];
+    (state.data.lessons||[]).filter(function(l){return l.date>=todayIso()&&l.date<=addDays(todayIso(),3);}).slice(0,8).forEach(function(l){context.push(l.date+' '+l.time+' '+l.subject+(l.topic?' · тема: '+l.topic:''));});
+    var homework=(state.data.hw||[]).concat(state.extras.customHw||[]).filter(function(h){return !state.done.has(h.id);}).slice(0,6);
+    var contextText='';
+    if(context.length)contextText+='Ближайшие уроки:\n'+context.join('\n')+'\n';
+    if(homework.length)contextText+='Невыполненные задания:\n'+homework.map(function(h){return h.subject+': '+h.text;}).join('\n');
+    state.aiMessages.push({role:'user',content:question+(contextText?'\n\nКонтекст моего дневника:\n'+contextText:'' )});
+    state.aiMessages=state.aiMessages.slice(-16);
+    state.aiError='';state.aiBusy=true;
+    render();
+    App.askAssistant(JSON.stringify(state.aiMessages));
+  }
+  window.onAssistantResponse=function(answer,isError){
+    state.aiBusy=false;
+    if(isError)state.aiError=String(answer||'Ошибка API');
+    else state.aiMessages.push({role:'assistant',content:String(answer||'')});
+    if(state.tab==='more'&&state.morePage==='ai')render();
+    if(isError)toast(state.aiError);
+  };
+  function focusClock(){ return pad(Math.floor(state.focusRemaining/60))+':'+pad(state.focusRemaining%60); }
+  function startFocus(){
+    if(state.focusRunning)return;
+    if(state.focusRemaining<=0)state.focusRemaining=25*60;
+    state.focusRunning=true;
+    state.focusTimer=setInterval(function(){
+      if(!state.focusRunning)return;
+      state.focusRemaining=Math.max(0,state.focusRemaining-1);
+      var el=document.getElementById('focusCountdown');if(el)el.textContent=focusClock();
+      var bar=document.getElementById('focusProgress');if(bar)bar.style.width=((1500-state.focusRemaining)/1500*100)+'%';
+      if(state.focusRemaining===0){
+        state.focusRunning=false;clearInterval(state.focusTimer);state.focusTimer=null;
+        state.extras.focusSessions=(state.extras.focusSessions||0)+1;saveExtras();
+        toast('Фокус-сессия завершена! +25 XP');
+        if(state.tab==='more'&&state.morePage==='ai')render();
+      }
+    },1000);
+    render();
+  }
+  function resetFocus(){
+    state.focusRunning=false;if(state.focusTimer)clearInterval(state.focusTimer);
+    state.focusTimer=null;state.focusRemaining=25*60;render();
   }
 
   function reminderSettings(){
