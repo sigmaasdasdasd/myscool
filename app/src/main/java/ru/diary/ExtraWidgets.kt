@@ -88,7 +88,6 @@ class NextLessonWidgetProvider : AppWidgetProvider() {
             val accent = ExtraWidgetData.color(ctx)
             val rv = RemoteViews(ctx.packageName, R.layout.widget_next)
             rv.setOnClickPendingIntent(R.id.next_widget_root, ExtraWidgetData.openIntent(ctx))
-            rv.setTextColor(R.id.next_widget_accent, accent)
             rv.setTextColor(R.id.next_widget_next, accent)
             if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "light") {
                 rv.setInt(R.id.next_widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
