@@ -14,6 +14,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var login: WebView? = null
     private val prefs by lazy { getSharedPreferences("d", 0) }
+    private val apiUrls = mutableSetOf<String>()
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
@@ -32,25 +33,33 @@ class MainActivity : Activity() {
     }
 
     private fun openLogin() {
+        apiUrls.clear()
         val w = WebView(this)
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
         w.webViewClient = object : WebViewClient() {
             override fun doUpdateVisitedHistory(v: WebView, url: String, r: Boolean) = check()
             override fun onPageFinished(v: WebView, url: String) = check()
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                val u = r.url.toString()
+                if (!u.endsWith(".js") && !u.endsWith(".css") && !u.endsWith(".png") && !u.endsWith(".svg") && !u.endsWith(".woff2")) {
+                    if (u.contains("edurb.ru") || u.contains("/api/") || u.contains("family") || u.contains("profile") || u.contains("marks") || u.contains("events")) {
+                        apiUrls.add(u.substringBefore("?"))
+                    }
+                }
+                return super.shouldInterceptRequest(v, r)
+            }
         }
         login = w
         setContentView(w)
-        w.loadUrl("https://dnevnik.edurb.ru")
+        w.loadUrl("https://edurb.ru")
     }
 
     private fun check() {
-        val cookies = CookieManager.getInstance().getCookie("https://dnevnik.edurb.ru") ?: return
+        val cookies = CookieManager.getInstance().getCookie("https://edurb.ru") ?: return
         val token = cookies.split("; ").firstOrNull { it.startsWith("aupd_token=") }?.substringAfter("=") ?: return
         if (login == null) return
         prefs.edit().putString("token", token).apply()
-        closeLogin()
-        thread { load() }
     }
 
     private fun closeLogin() { login = null; setContentView(web) }
@@ -58,22 +67,30 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (login != null) {
-            val n = CookieManager.getInstance().getCookie("https://dnevnik.edurb.ru")?.split("; ")?.joinToString { it.substringBefore("=") }
-            android.app.AlertDialog.Builder(this).setMessage("Cookie: $n").show()
-            closeLogin()
+            val found = apiUrls.joinToString("\n")
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Найденные адреса")
+                .setMessage(found.ifEmpty { "Пусто" })
+                .setPositiveButton("Копировать") { _, _ ->
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("urls", found))
+                    closeLogin()
+                }
+                .setNegativeButton("Закрыть") { _, _ -> closeLogin() }
+                .show()
         } else super.onBackPressed()
     }
 
     private fun get(path: String, profile: String = ""): JSONObject {
         val token = prefs.getString("token", "")!!
-        val c = URL("https://dnevnik.edurb.ru$path").openConnection() as HttpURLConnection
+        val c = URL("https://edurb.ru$path").openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 15000
         c.setRequestProperty("Authorization", "Bearer $token")
         c.setRequestProperty("auth-token", token)
         c.setRequestProperty("X-mes-subsystem", "familyweb")
         if (profile.isNotEmpty()) c.setRequestProperty("Profile-Id", profile)
-        if (c.responseCode != 200) error("МЭШ ответил ${c.responseCode}. Войдите снова")
+        if (c.responseCode != 200) error("Ошибка ${c.responseCode} на $path")
         return JSONObject(c.inputStream.bufferedReader().readText())
     }
 
