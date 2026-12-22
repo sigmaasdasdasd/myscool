@@ -202,7 +202,11 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun saveExtras(json: String) {
-            runCatching { prefs.edit().putString("extras", JSONObject(json).toString()).apply() }
+            runCatching {
+                prefs.edit().putString("extras", JSONObject(json).toString()).apply()
+                DiaryWidget.updateAll(this@MainActivity)
+                DiaryReminders.scheduleControlCheck(this@MainActivity)
+            }
         }
 
         @JavascriptInterface fun reminderSettings(): String = JSONObject()
