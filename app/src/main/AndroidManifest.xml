@@ -39,6 +39,10 @@
             android:name=".LessonReminderReceiver"
             android:exported="false" />
         <receiver
+            android:name=".DailyControlReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".ReminderBootReceiver"
             android:enabled="true"
             android:exported="false">
