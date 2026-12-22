@@ -9,6 +9,18 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
+      - name: Check embedded interface JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("app/src/main/assets/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", html, flags=re.S | re.I)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/diary-ui.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/diary-ui.js
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: {name: diary-apk, path: app/build/outputs/apk/debug/*.apk}
