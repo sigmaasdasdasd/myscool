@@ -60,6 +60,20 @@
             android:singleLine="true"
             android:ellipsize="end" />
 
+        <TextView
+            android:id="@+id/w_hero_topic"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="ТЕМА УРОКА"
+            android:textColor="#68747C"
+            android:textSize="8sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:visibility="gone" />
+
         <ProgressBar
             android:id="@+id/w_hero_progress"
             style="?android:attr/progressBarStyleHorizontal"
@@ -156,6 +170,21 @@
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/w_next_lesson"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:background="@drawable/widget_pill_dark"
+            android:padding="6dp"
+            android:text="ДАЛЕЕ · 09:00 МАТЕМАТИКА"
+            android:textColor="#C8FF00"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
