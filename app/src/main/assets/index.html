@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--a:#fff;--bg:#0b0c10;--r:17px}
+body{margin:0;font:15px sans-serif;color:#eceef3;background:var(--bg) radial-gradient(#ffffff14 1px,transparent 1.5px) 0 0/22px 22px}
+header,nav{position:fixed;left:0;right:0;display:flex;align-items:center;background:#111218f5}
+header{top:0;padding:10px 14px;gap:10px}nav{bottom:0}
+main{padding:76px 14px 76px}
+.av{width:42px;height:42px;border-radius:50%;background:#353845;display:grid;place-items:center;font-weight:700}
+button{font:inherit;color:inherit;background:none;border:0;padding:8px;transition:transform .1s}
+button:active{transform:scale(.94);background:#ffffff14}
+nav button{flex:1;font-size:11px;color:#878b96;padding:16px 0}nav .on{color:var(--a);font-weight:700}
+.c{background:#1d1e23f0;border:1px solid #ffffff17;border-radius:var(--r);padding:14px;margin-bottom:10px}
+.c small{color:#9599a5;display:block}.btn{border:1px solid var(--a);border-radius:12px;margin:4px 0;width:100%}
+h3{margin:14px 4px 8px}#dot{position:relative}#dot:after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:4px;background:#ff4d5a}
+#t{position:fixed;bottom:70px;left:14px;right:14px;text-align:center}input,select{width:100%;margin:6px 0 12px;height:36px}
+</style>
+<header><div class="av" id="av"></div><div style="flex:1"><b id="nm"></b><br><small>Ученик</small></div><button onclick="go(4)" aria-label="Настройки">⚙</button><button id="dot" onclick="go(1)" aria-label="Уведомления">🔔</button></header>
+<main id="m"></main><div id="t"></div><nav id="n"></nav>
+<script>
+const tabs=['Расписание','Оценки','Задания','Школа','Профиль'];
+let tab=0,s={};try{s=JSON.parse(localStorage.s||'{}')}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const card=(a,b)=>`<div class="c">${esc(a)}<small>${esc(b)}</small></div>`;
+const day=d=>d?new Date(d+'T12:00').toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'}):'';
+const groups=(list,fn)=>list.map((x,i)=>(i&&list[i-1].date==x.date?'':`<h3>${esc(day(x.date))}</h3>`)+fn(x)).join('');
+function set(k,v){s[k]=v;localStorage.s=JSON.stringify(s);render()}
+function go(i){tab=i;render();scrollTo(0,0)}
+function toast(x){$('t').innerHTML=`<div class="c">${esc(x)}</div>`;setTimeout(()=>$('t').innerHTML='',3000)}
+function render(){
+ const d=window.App?JSON.parse(App.data()):{};
+ const name=s.name||d.name||'Эльдар Халирахманов';
+ const st=document.documentElement.style;
+ st.setProperty('--a',s.a||'#ffffff');st.setProperty('--bg',s.bg||'#0b0c10');st.setProperty('--r',(s.r||17)+'px');
+ $('nm').textContent=name;$('av').textContent=name.split(' ').map(w=>w[0]).join('').slice(0,2);
+ $('n').innerHTML=tabs.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="go(${i})">${t}</button>`).join('');
+ const L=d.lessons||[],M=d.marks||[],H=d.hw||[];
+ let h='';
+ if(tab==0)h=groups(L,x=>card(x.time+'  '+x.subject,x.room?'Кабинет '+x.room:''));
+ if(tab==1)h=groups(M,x=>card(x.subject+': '+x.value,''));
+ if(tab==2)h=groups(H,x=>card(x.subject,x.text));
+ if(tab==3)h=[...new Set(L.map(x=>x.subject))].map(n=>{const v=M.filter(m=>m.subject==n).map(m=>+m.value).filter(Boolean);return card(n,v.length?'Среднее за 30 дней без весов: '+(v.reduce((a,b)=>a+b)/v.length).toFixed(2):'Оценок нет')}).join('');
+ if(tab==4)h=`<div class="c"><button class="btn" onclick="App.login()">Войти в МЭШ</button><button class="btn" onclick="toast('Загружаю…');App.sync()">Обновить данные</button></div>
+ <div class="c">Имя<input value="${esc(name)}" onchange="set('name',this.value)">Цвет акцента<input type="color" value="${s.a||'#ffffff'}" onchange="set('a',this.value)">Цвет фона (тёмный)<input type="color" value="${s.bg||'#0b0c10'}" onchange="set('bg',this.value)">Скругление карточек<input type="range" min="4" max="28" value="${s.r||17}" onchange="set('r',this.value)"></div>`;
+ $('m').innerHTML=h||card('Пока пусто','Откройте «Профиль» и войдите в МЭШ');
+}
+render();
+</script>

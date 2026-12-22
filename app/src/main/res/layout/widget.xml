@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:padding="14dp" android:background="#F01D1E23">
+ <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="16sp" android:text="Сегодня"/>
+ <TextView android:id="@+id/body" android:layout_width="match_parent" android:layout_height="match_parent" android:textColor="#C9CBD3" android:textSize="13sp" android:paddingTop="6dp" android:text="Откройте приложение"/>
+</LinearLayout>
