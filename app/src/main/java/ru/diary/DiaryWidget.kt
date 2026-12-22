@@ -1,5 +1,6 @@
 package ru.diary
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -31,15 +32,59 @@ class DiaryWidget : AppWidgetProvider() {
         const val ACTION_TAB = "ru.diary.WIDGET_TAB"
         const val ACTION_REFRESH = "ru.diary.WIDGET_REFRESH"
         const val ACTION_PINNED = "ru.diary.WIDGET_PINNED"
+        const val ACTION_TICK = "ru.diary.WIDGET_TICK"
         const val EXTRA_TAB = "tab"
 
         fun updateAll(ctx: Context, refreshing: Boolean = false) {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, DiaryWidget::class.java))
-            if (ids.isEmpty()) return
-            for (id in ids) {
-                mgr.updateAppWidget(id, buildViews(ctx, refreshing))
+            if (ids.isEmpty()) { cancelClockTick(ctx); return }
+            for (id in ids) mgr.updateAppWidget(id, buildViews(ctx, refreshing))
+            scheduleClockTick(ctx)
+        }
+
+        private fun clockTickIntent(ctx: Context): PendingIntent {
+            val intent = Intent(ctx, DiaryWidget::class.java).apply { action = ACTION_TICK }
+            return PendingIntent.getBroadcast(ctx, 98, intent, piFlags())
+        }
+
+        private fun cancelClockTick(ctx: Context) {
+            val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pending = clockTickIntent(ctx)
+            alarm.cancel(pending)
+            pending.cancel()
+        }
+
+        private fun scheduleClockTick(ctx: Context) {
+            val prefs = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
+            val data = runCatching { JSONObject(prefs.getString("data", "{}") ?: "{}") }.getOrDefault(JSONObject())
+            val lessons = data.optJSONArray("lessons").objects()
+            val parser = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+            val now = System.currentTimeMillis()
+            var active = false
+            var nextStart = Long.MAX_VALUE
+            for (lesson in lessons) {
+                val date = lesson.optString("date")
+                val time = lesson.optString("time")
+                if (date.length != 10 || time.length < 5) continue
+                val start = runCatching { parser.parse(date + " " + time.take(5))?.time ?: 0L }.getOrDefault(0L)
+                if (start <= 0L) continue
+                val startMin = toMinutes(time)
+                val rawEnd = toMinutes(lesson.optString("end_time"))
+                val endMin = if (rawEnd > startMin) rawEnd else startMin + 40
+                val end = start + (endMin - startMin).coerceAtLeast(1) * 60_000L
+                if (now in start until end) active = true
+                if (start > now && start < nextStart) nextStart = start
             }
+            val nextAt = when {
+                active -> (now / 60_000L + 1L) * 60_000L
+                nextStart != Long.MAX_VALUE -> nextStart
+                else -> 0L
+            }
+            val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pending = clockTickIntent(ctx)
+            if (nextAt <= now || nextAt == 0L) { alarm.cancel(pending); return }
+            runCatching { alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending) }
         }
 
         private fun piFlags(): Int =
@@ -223,7 +268,7 @@ class DiaryWidget : AppWidgetProvider() {
                 .sortedBy { it.optString("time") }
             val currentIdx = todayLessons.indexOfFirst { l ->
                 val s = toMinutes(l.optString("time"))
-                val e = toMinutes(l.optString("end_time")).let { if (it > s) it else s + 45 }
+                val e = toMinutes(l.optString("end_time")).let { if (it > s) it else s + 40 }
                 s >= 0 && nowMin in s until e
             }
             val nextTodayIdx = todayLessons.indexOfFirst { l -> toMinutes(l.optString("time")) > nowMin }
@@ -247,18 +292,28 @@ class DiaryWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.w_status_pill, "● НЕ ВОШЛИ")
                     views.setTextViewText(R.id.w_hero_title, "Открой\nДневник")
                     views.setTextViewText(R.id.w_hero_sub, "dnevnik.edurb.ru")
+                    views.setTextViewText(R.id.w_hero_topic, "")
+                    views.setViewVisibility(R.id.w_hero_topic, View.GONE)
+                    views.setTextViewText(R.id.w_next_lesson, "")
+                    views.setViewVisibility(R.id.w_next_lesson, View.GONE)
                     views.setViewVisibility(R.id.w_hero_progress, View.GONE)
                 }
                 currentIdx >= 0 -> {
                     val cur = todayLessons[currentIdx]
                     val s = toMinutes(cur.optString("time"))
-                    val e = toMinutes(cur.optString("end_time")).let { if (it > s) it else s + 45 }
+                    val e = toMinutes(cur.optString("end_time")).let { if (it > s) it else s + 40 }
                     val left = (e - nowMin).coerceAtLeast(1)
                     val pct = (((nowMin - s).toFloat() / (e - s).coerceAtLeast(1)) * 100f).toInt().coerceIn(0, 100)
                     val room = cur.optString("room").let { if (it.isNotEmpty()) " · к.$it" else "" }
                     views.setTextViewText(R.id.w_status_pill, "● СЕЙЧАС · $left м")
                     views.setTextViewText(R.id.w_hero_title, cur.optString("subject"))
-                    views.setTextViewText(R.id.w_hero_sub, "${cur.optString("time")}$room")
+                    views.setTextViewText(R.id.w_hero_sub, cur.optString("time") + room)
+                    val topic = cur.optString("topic")
+                    views.setTextViewText(R.id.w_hero_topic, if (topic.isBlank()) "" else "ТЕМА · " + topic)
+                    views.setViewVisibility(R.id.w_hero_topic, if (topic.isBlank()) View.GONE else View.VISIBLE)
+                    val nextLesson = todayLessons.getOrNull(currentIdx + 1)
+                    views.setTextViewText(R.id.w_next_lesson, if (nextLesson != null) "ДАЛЕЕ · " + nextLesson.optString("time") + " " + nextLesson.optString("subject") else "ПОСЛЕ ЭТОГО УРОКА ЗАНЯТИЙ НЕТ")
+                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
                     views.setViewVisibility(R.id.w_hero_progress, View.VISIBLE)
                     views.setProgressBar(R.id.w_hero_progress, 100, pct, false)
                 }
@@ -269,7 +324,13 @@ class DiaryWidget : AppWidgetProvider() {
                     val room = nxt.optString("room").let { if (it.isNotEmpty()) " · к.$it" else "" }
                     views.setTextViewText(R.id.w_status_pill, "● ЧЕРЕЗ $wait МИН")
                     views.setTextViewText(R.id.w_hero_title, nxt.optString("subject"))
-                    views.setTextViewText(R.id.w_hero_sub, "${nxt.optString("time")}$room")
+                    views.setTextViewText(R.id.w_hero_sub, nxt.optString("time") + room)
+                    val topic = nxt.optString("topic")
+                    views.setTextViewText(R.id.w_hero_topic, if (topic.isBlank()) "" else "ТЕМА · " + topic)
+                    views.setViewVisibility(R.id.w_hero_topic, if (topic.isBlank()) View.GONE else View.VISIBLE)
+                    val afterNext = todayLessons.getOrNull(nextTodayIdx + 1)
+                    views.setTextViewText(R.id.w_next_lesson, if (afterNext != null) "ПОТОМ · " + afterNext.optString("time") + " " + afterNext.optString("subject") else "ЭТО ПЕРВЫЙ И ПОСЛЕДНИЙ УРОК")
+                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
                     views.setViewVisibility(R.id.w_hero_progress, View.GONE)
                 }
                 dayLessons.isNotEmpty() -> {
@@ -279,13 +340,23 @@ class DiaryWidget : AppWidgetProvider() {
                     }.getOrDefault(upcomingDate)
                     views.setTextViewText(R.id.w_status_pill, "● $dateLbl")
                     views.setTextViewText(R.id.w_hero_title, first.optString("subject"))
-                    views.setTextViewText(R.id.w_hero_sub, "${first.optString("time")} · ${dayLessons.size} ур.")
+                    views.setTextViewText(R.id.w_hero_sub, first.optString("time") + " · " + dayLessons.size + " ур.")
+                    val topic = first.optString("topic")
+                    views.setTextViewText(R.id.w_hero_topic, if (topic.isBlank()) "" else "ТЕМА · " + topic)
+                    views.setViewVisibility(R.id.w_hero_topic, if (topic.isBlank()) View.GONE else View.VISIBLE)
+                    val afterFirst = dayLessons.getOrNull(1)
+                    views.setTextViewText(R.id.w_next_lesson, if (afterFirst != null) "ПОТОМ · " + afterFirst.optString("time") + " " + afterFirst.optString("subject") else "РАСПИСАНИЕ НА ЭТОТ ДЕНЬ")
+                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
                     views.setViewVisibility(R.id.w_hero_progress, View.GONE)
                 }
                 else -> {
                     views.setTextViewText(R.id.w_status_pill, "● СВОБОДНО")
                     views.setTextViewText(R.id.w_hero_title, "Уроков нет")
-                    views.setTextViewText(R.id.w_hero_sub, "${hw.size} ДЗ впереди")
+                    views.setTextViewText(R.id.w_hero_sub, hw.size.toString() + " ДЗ впереди")
+                    views.setTextViewText(R.id.w_hero_topic, "")
+                    views.setViewVisibility(R.id.w_hero_topic, View.GONE)
+                    views.setTextViewText(R.id.w_next_lesson, "СЛЕДУЮЩИЙ УРОК НЕ ЗАПЛАНИРОВАН")
+                    views.setViewVisibility(R.id.w_next_lesson, View.VISIBLE)
                     views.setViewVisibility(R.id.w_hero_progress, View.GONE)
                 }
             }
@@ -346,8 +417,8 @@ class DiaryWidget : AppWidgetProvider() {
                     }.getOrDefault(upcomingDate)
                     heading = if (dayLessons.isEmpty()) "РАСПИСАНИЕ" else "$dLbl · ${dayLessons.size} ур."
                     val offset = when {
-                        upcomingDate == todayStr && currentIdx >= 0 -> currentIdx
-                        upcomingDate == todayStr && nextTodayIdx >= 0 -> nextTodayIdx
+                        upcomingDate == todayStr && currentIdx >= 0 -> currentIdx + 1
+                        upcomingDate == todayStr && nextTodayIdx >= 0 -> nextTodayIdx + 1
                         else -> 0
                     }
                     rows = dayLessons.drop(offset).take(4).mapIndexed { i, l ->
@@ -408,6 +479,7 @@ class DiaryWidget : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
         when (intent.action) {
+            ACTION_TICK -> updateAll(ctx)
             ACTION_TAB -> {
                 val tab = intent.getStringExtra(EXTRA_TAB) ?: return
                 ctx.getSharedPreferences("d", Context.MODE_PRIVATE).edit().putString("widget_tab", tab).apply()
