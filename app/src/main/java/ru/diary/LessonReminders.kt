@@ -138,6 +138,7 @@ object DiaryReminders {
         val tomorrowKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(tomorrow.time)
         val data = readData(ctx)
         if (data.optBoolean("is_demo", false)) return
+
         val lessons = data.optJSONArray("lessons") ?: JSONArray()
         val tests = (0 until lessons.length()).mapNotNull { index ->
             lessons.optJSONObject(index)?.takeIf {
@@ -145,29 +146,60 @@ object DiaryReminders {
             }
         }.sortedBy { it.optString("time") }
 
-        // No planned control work means absolutely no notification.
-        if (tests.isEmpty()) return
+        val homework = data.optJSONArray("hw") ?: JSONArray()
+        val prepTasks = (0 until homework.length()).mapNotNull { index ->
+            homework.optJSONObject(index)?.takeIf {
+                it.optString("date") == tomorrowKey && isPreparationForAssessment(it)
+            }
+        }.sortedBy { it.optString("subject") }
+
+        // No control work and no matching preparation text means no notification at all.
+        if (tests.isEmpty() && prepTasks.isEmpty()) return
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
-        val body = tests.take(4).joinToString("\n") { lesson ->
+        val lines = mutableListOf<String>()
+        tests.take(4).forEach { lesson ->
             val time = lesson.optString("time").take(5)
             val subject = lesson.optString("subject").ifBlank { "Предмет" }
             val topic = lesson.optString("topic")
-            val assessment = lesson.optString("assessment").ifBlank { "Контрольная работа" }
-            listOf(time, subject, assessment, topic).filter { it.isNotBlank() }.joinToString(" · ")
-        } + if (tests.size > 4) "\nИ ещё: " + (tests.size - 4) else ""
+            val assessment = lesson.optString("assessment").ifBlank { "Контрольная / самостоятельная" }
+            lines.add(listOf(time, subject, assessment, topic).filter { it.isNotBlank() }.joinToString(" · "))
+        }
+        prepTasks.take(4).forEach { task ->
+            val subject = task.optString("subject").ifBlank { "Домашнее задание" }
+            val text = task.optString("text").ifBlank { task.optString("description") }
+            lines.add("Подготовка · " + subject + if (text.isNotBlank()) " · " + text else "")
+        }
+        val body = lines.take(6).joinToString("\n") +
+            if (tests.size + prepTasks.size > 6) "\nИ ещё: " + (tests.size + prepTasks.size - 6) else ""
 
-        val title = if (tests.size == 1) {
-            "Завтра контрольная: " + tests.first().optString("subject", "Предмет")
-        } else {
-            "Завтра контрольные · " + tests.size
+        val title = when {
+            tests.isNotEmpty() && prepTasks.isNotEmpty() -> "Завтра контрольная и подготовка"
+            tests.size == 1 -> "Завтра контрольная: " + tests.first().optString("subject", "Предмет")
+            tests.size > 1 -> "Завтра контрольные · " + tests.size
+            prepTasks.size == 1 -> "Не забудь подготовиться к самостоятельной"
+            else -> "Завтра нужна подготовка · " + prepTasks.size
         }
 
         prefs.edit().putString("last_control_alert_date", todayKey).apply()
         showNotification(ctx, title, body, CONTROL_CHANNEL, 14001)
+    }
+
+    private fun isPreparationForAssessment(task: JSONObject): Boolean {
+        val text = listOf(
+            task.optString("text"),
+            task.optString("description"),
+            task.optString("homework"),
+            task.optString("title")
+        ).filter { it.isNotBlank() }.joinToString(" ")
+        if (text.isBlank()) return false
+        val target = "(самостоят\\w*|контрольн\\w*|проверочн\\w*|тест\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкр\\b|\\bкт\\b)"
+        val preparation = "(подготов\\w*|повтор\\w*|выуч\\w*|прореш\\w*|разобрать|повторить)"
+        return Regex("(?i)" + preparation + ".{0,90}" + target + "|" + target + ".{0,90}" + preparation)
+            .containsMatchIn(text)
     }
 
     private fun isControlWork(lesson: JSONObject): Boolean {
