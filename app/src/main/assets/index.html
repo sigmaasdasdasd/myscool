@@ -525,8 +525,8 @@
     catch(e){return {};}
   }
   function saveAssistantConfig(){
-    var endpoint=(document.getElementById('aiEndpoint')||{}).value||'https://api.openai.com/v1/chat/completions';
-    var model=(document.getElementById('aiModel')||{}).value||'gpt-4o-mini';
+    var endpoint=(document.getElementById('aiEndpoint')||{}).value||'https://generativelanguage.googleapis.com/v1beta';
+    var model=(document.getElementById('aiModel')||{}).value||'gemini-3.5-flash-lite';
     var key=(document.getElementById('aiKey')||{}).value||'';
     if(!hasBridge||typeof App.saveAssistantConfig!=='function'){toast('Настройка API доступна в Android-приложении');return;}
     var ok=App.saveAssistantConfig(endpoint,model,key);
@@ -1164,11 +1164,11 @@
     var cfg=assistantConfig(),hasKey=!!cfg.hasKey;
     var out='<div class="ticket premium-card"><div class="ticket-top"><span class="pill pill-lime">AI STUDY MATE</span><h1 class="hero-subject" style="font-size:25px">Твой учебный напарник</h1><div class="hero-sub">Объясняет темы, разбирает задачи, составляет план подготовки и учитывает расписание из твоего дневника.</div></div></div>';
     out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Подключение API</span><span class="sec-sub">'+(hasKey?'Ключ сохранён':'Нужен ключ')+'</span></div>'
-      +'<input class="field full" id="aiEndpoint" value="'+esc(cfg.endpoint||'https://api.openai.com/v1/chat/completions')+'" placeholder="https://.../v1/chat/completions">'
-      +'<input class="field full" id="aiModel" style="margin-top:8px" value="'+esc(cfg.model||'gpt-4o-mini')+'" placeholder="Название модели">'
+      +'<input class="field full" id="aiEndpoint" value="'+esc(cfg.endpoint||'https://generativelanguage.googleapis.com/v1beta')+'" placeholder="https://generativelanguage.googleapis.com/v1beta">'
+      +'<input class="field full" id="aiModel" style="margin-top:8px" value="'+esc(cfg.model||'gemini-3.5-flash-lite')+'" placeholder="Название модели">'
       +'<input class="field full" id="aiKey" style="margin-top:8px" type="password" autocomplete="off" placeholder="'+(hasKey?'Ключ уже сохранён · введи новый для замены':'Вставь API-ключ')+'">'
       +'<button class="btn btn-primary" style="margin-top:9px" data-act="save-ai-config">Сохранить настройки помощника</button>'
-      +'<div class="diag-box">Используется OpenAI-совместимый API endpoint. Ключ шифруется Android Keystore и не хранится в GitHub. Для другого API укажи его HTTPS endpoint и модель.</div>'
+      +'<div class="diag-box">Используется Google Gemini API. Вставь ключ из Google AI Studio. По умолчанию выбрана модель gemini-3.5-flash-lite, если она доступна в бесплатном тарифе твоего проекта. Ключ шифруется Android Keystore и не хранится в GitHub.</div>'
       +'<div style="text-align:right;margin-top:8px"><button class="mini-action" data-act="clear-ai-key">Удалить сохранённый ключ</button></div></div>';
     out+='<div class="card premium-card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Чат-помощник</span><span class="sec-sub">'+(state.aiBusy?'Думает…':'онлайн')+'</span></div>';
     if(!state.aiMessages.length)out+='<div class="empty" style="padding:20px"><b>С чего начнём?</b>Напиши вопрос или выбери одно из домашних заданий ниже. Я добавлю в запрос ближайшие уроки и незакрытые задания.</div>';
