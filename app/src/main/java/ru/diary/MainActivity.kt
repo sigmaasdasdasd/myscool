@@ -1,5 +1,11 @@
 package ru.diary
-
+import android.app.AlertDialog
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -34,6 +40,10 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+    override fun onResume() {
+    super.onResume()
+    if (::web.isInitialized) js("if(window.render)render()")
+}
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private var loginWrap: LinearLayout? = null
@@ -118,6 +128,46 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun widgetCount(): Int {
+    val mgr = AppWidgetManager.getInstance(this@MainActivity)
+    return mgr.getAppWidgetIds(ComponentName(this@MainActivity, DiaryWidget::class.java)).size
+}
+
+@JavascriptInterface fun updateWidget() {
+    DiaryWidget.updateAll(this@MainActivity)
+    js("toast('Виджет обновлён')")
+}
+
+@JavascriptInterface fun pinWidget() = runOnUiThread {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        showManualWidgetHelp()
+        return@runOnUiThread
+    }
+    val mgr = AppWidgetManager.getInstance(this@MainActivity)
+    if (!mgr.isRequestPinAppWidgetSupported) {
+        showManualWidgetHelp()
+        return@runOnUiThread
+    }
+    val provider = ComponentName(this@MainActivity, DiaryWidget::class.java)
+    // Передаём живой виджет как превью в системное окно
+    val extras = Bundle().apply {
+        putParcelable(
+            AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+            DiaryWidget.buildViews(this@MainActivity, refreshing = false)
+        )
+    }
+    val cbIntent = Intent(this@MainActivity, DiaryWidget::class.java).apply {
+        action = DiaryWidget.ACTION_PINNED
+    }
+    val cb = PendingIntent.getBroadcast(
+        this@MainActivity,
+        777,
+        cbIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val requested = runCatching { mgr.requestPinAppWidget(provider, extras, cb) }.getOrDefault(false)
+    if (!requested) showManualWidgetHelp()
+}
         @JavascriptInterface fun data(): String = prefs.getString("data", "{}") ?: "{}"
 
         @JavascriptInterface fun doneList(): String = prefs.getString("done_hw", "[]") ?: "[]"
