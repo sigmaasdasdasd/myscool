@@ -1,18 +1,19 @@
 package ru.diary
+
+import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -40,10 +41,6 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
-    override fun onResume() {
-    super.onResume()
-    if (::web.isInitialized) js("if(window.render)render()")
-}
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private var loginWrap: LinearLayout? = null
@@ -101,6 +98,11 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized) js("if(window.render)render()")
+    }
+
     @Suppress("DEPRECATION")
     private fun applySystemBars(dark: Boolean) {
         val bg = Color.parseColor(if (dark) "#0D0E12" else "#F2EEE6")
@@ -128,46 +130,6 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
-        @JavascriptInterface fun widgetCount(): Int {
-    val mgr = AppWidgetManager.getInstance(this@MainActivity)
-    return mgr.getAppWidgetIds(ComponentName(this@MainActivity, DiaryWidget::class.java)).size
-}
-
-@JavascriptInterface fun updateWidget() {
-    DiaryWidget.updateAll(this@MainActivity)
-    js("toast('Виджет обновлён')")
-}
-
-@JavascriptInterface fun pinWidget() = runOnUiThread {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-        showManualWidgetHelp()
-        return@runOnUiThread
-    }
-    val mgr = AppWidgetManager.getInstance(this@MainActivity)
-    if (!mgr.isRequestPinAppWidgetSupported) {
-        showManualWidgetHelp()
-        return@runOnUiThread
-    }
-    val provider = ComponentName(this@MainActivity, DiaryWidget::class.java)
-    // Передаём живой виджет как превью в системное окно
-    val extras = Bundle().apply {
-        putParcelable(
-            AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
-            DiaryWidget.buildViews(this@MainActivity, refreshing = false)
-        )
-    }
-    val cbIntent = Intent(this@MainActivity, DiaryWidget::class.java).apply {
-        action = DiaryWidget.ACTION_PINNED
-    }
-    val cb = PendingIntent.getBroadcast(
-        this@MainActivity,
-        777,
-        cbIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-    val requested = runCatching { mgr.requestPinAppWidget(provider, extras, cb) }.getOrDefault(false)
-    if (!requested) showManualWidgetHelp()
-}
         @JavascriptInterface fun data(): String = prefs.getString("data", "{}") ?: "{}"
 
         @JavascriptInterface fun doneList(): String = prefs.getString("done_hw", "[]") ?: "[]"
@@ -196,9 +158,53 @@ class MainActivity : Activity() {
         @JavascriptInterface fun hasToken(): Boolean =
             !prefs.getString("token", "").isNullOrEmpty()
 
+        @JavascriptInterface fun widgetCount(): Int {
+            val mgr = AppWidgetManager.getInstance(this@MainActivity)
+            return mgr.getAppWidgetIds(ComponentName(this@MainActivity, DiaryWidget::class.java)).size
+        }
+
+        @JavascriptInterface fun updateWidget() {
+            DiaryWidget.updateAll(this@MainActivity)
+            js("toast('Виджет обновлён')")
+        }
+
+        @JavascriptInterface fun pinWidget() = runOnUiThread {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                showManualWidgetHelp()
+                return@runOnUiThread
+            }
+            val mgr = AppWidgetManager.getInstance(this@MainActivity)
+            if (!mgr.isRequestPinAppWidgetSupported) {
+                showManualWidgetHelp()
+                return@runOnUiThread
+            }
+            val provider = ComponentName(this@MainActivity, DiaryWidget::class.java)
+            val extras = Bundle().apply {
+                putParcelable(
+                    AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                    DiaryWidget.buildViews(this@MainActivity, refreshing = false)
+                )
+            }
+            val cbIntent = Intent(this@MainActivity, DiaryWidget::class.java).apply {
+                action = DiaryWidget.ACTION_PINNED
+            }
+            val cb = PendingIntent.getBroadcast(
+                this@MainActivity,
+                777,
+                cbIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val requested = runCatching { mgr.requestPinAppWidget(provider, extras, cb) }.getOrDefault(false)
+            if (!requested) showManualWidgetHelp()
+        }
+
         @JavascriptInterface fun diagnostics(): String {
             val tok = prefs.getString("token", "") ?: ""
-            val masked = if (tok.length > 10) "${tok.take(5)}…${tok.takeLast(4)}" else if (tok.isNotEmpty()) "установлен" else "нет"
+            val masked = when {
+                tok.length > 10 -> "${tok.take(5)}…${tok.takeLast(4)}"
+                tok.isNotEmpty() -> "установлен"
+                else -> "нет"
+            }
             return JSONObject()
                 .put("baseUrl", prefs.getString("base_url", DiaryApi.DEFAULT_BASE))
                 .put("token", masked)
@@ -215,23 +221,41 @@ class MainActivity : Activity() {
             }
         }
 
-        @JavascriptInterface fun logout() {
-            runOnUiThread {
-                prefs.edit()
-                    .remove("token")
-                    .remove("extra_cookie")
-                    .remove("profile_id")
-                    .remove("base_url")
-                    .remove("data")
-                    .remove("done_hw")
-                    .remove("last_error")
-                    .apply()
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                DiaryWidget.updateAll(this@MainActivity)
-                js("render();toast('Вы вышли из аккаунта')")
-            }
+        @JavascriptInterface fun logout() = runOnUiThread {
+            prefs.edit()
+                .remove("token")
+                .remove("extra_cookie")
+                .remove("profile_id")
+                .remove("base_url")
+                .remove("data")
+                .remove("done_hw")
+                .remove("last_error")
+                .apply()
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            DiaryWidget.updateAll(this@MainActivity)
+            js("localStorage.removeItem('diary_demo_active');render();toast('Вы вышли из аккаунта')")
         }
+    }
+
+    private fun showManualWidgetHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Как добавить виджет")
+            .setMessage(
+                "1. Выйдите на рабочий стол.\n" +
+                "2. Зажмите пустое место на экране.\n" +
+                "3. Откройте «Виджеты» → найдите «Дневник» и перетащите на экран.\n\n" +
+                "На Xiaomi/Redmi/POCO также проверьте разрешение «Ярлыки рабочего стола»."
+            )
+            .setPositiveButton("Понятно", null)
+            .setNeutralButton("Разрешения") { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    }
+                )
+            }
+            .show()
     }
 
     private fun runSync() {
@@ -307,7 +331,6 @@ class MainActivity : Activity() {
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            // Убираем маркер "; wv", чтобы ЕСИА/Госуслуги не блокировали WebView
             settings.userAgentString = settings.userAgentString
                 .replace("; wv", "")
                 .replace("Version/4.0 ", "")
@@ -475,9 +498,7 @@ class MainActivity : Activity() {
     }
 
     private fun closeLogin() {
-        loginWrap?.let { wrap ->
-            root.removeView(wrap)
-        }
+        loginWrap?.let { wrap -> root.removeView(wrap) }
         loginWeb?.let { w ->
             w.stopLoading()
             w.destroy()
@@ -560,6 +581,7 @@ object DiaryApi {
         extraCookie: String,
         profileId: String
     ): Triple<String, String, String>? {
+        var authErr = ""
         var lastErr = ""
         for (base in bases) {
             for (path in paths) {
@@ -568,17 +590,18 @@ object DiaryApi {
                     if (code in 200..299 && body.trimStart().let { it.startsWith("{") || it.startsWith("[") }) {
                         return Triple(base, path, body)
                     }
-                    lastErr = if (code == 401 || code == 403) {
-                        "Сессия истекла (HTTP $code) — войдите снова"
+                    if (code == 401 || code == 403) {
+                        authErr = "Сессия истекла (HTTP $code) — войдите снова"
                     } else {
-                        "HTTP $code на $base$path"
+                        lastErr = "HTTP $code на $base$path"
                     }
                 } catch (e: Exception) {
                     lastErr = "${e.javaClass.simpleName}: ${e.message}"
                 }
             }
         }
-        if (lastErr.isNotEmpty()) throw RuntimeException(lastErr)
+        val err = authErr.ifEmpty { lastErr }
+        if (err.isNotEmpty()) throw RuntimeException(err)
         return null
     }
 
@@ -671,7 +694,6 @@ object DiaryApi {
             )
         }
 
-        // Даты через Calendar (работает на любом Android API)
         val today = Calendar.getInstance()
         val monday = (today.clone() as Calendar).apply {
             val dow = get(Calendar.DAY_OF_WEEK)
@@ -687,7 +709,6 @@ object DiaryApi {
         val hwList = mutableListOf<JSONObject>()
         val hwKeys = mutableSetOf<String>()
 
-        // 1. Расписание + встроенные ДЗ/оценки
         if (guid.isNotEmpty()) {
             runCatching {
                 val evHit = fetchFirstOk(
@@ -713,8 +734,7 @@ object DiaryApi {
                         val teacher = ev.first("teacher_name", "author_name")
 
                         var inlineHw = ""
-                        val hwField = ev.opt("homework")
-                        when (hwField) {
+                        when (val hwField = ev.opt("homework")) {
                             is String -> inlineHw = hwField.trim()
                             is JSONObject -> inlineHw = extractHwText(hwField)
                             is JSONArray -> {
@@ -728,8 +748,7 @@ object DiaryApi {
                         }
 
                         val inlineMarks = JSONArray()
-                        val evMarks = ev.optJSONArray("marks").objects()
-                        for (m in evMarks) {
+                        for (m in ev.optJSONArray("marks").objects()) {
                             val valStr = m.first("value", "grade")
                             if (valStr.isNotEmpty()) {
                                 inlineMarks.put(
@@ -759,7 +778,6 @@ object DiaryApi {
             }
         }
 
-        // 2. Оценки
         if (sid.isNotEmpty()) {
             runCatching {
                 val mHit = fetchFirstOk(
@@ -792,7 +810,6 @@ object DiaryApi {
             }
         }
 
-        // 3. Домашние задания
         if (sid.isNotEmpty()) {
             runCatching {
                 val hHit = fetchFirstOk(
@@ -804,8 +821,7 @@ object DiaryApi {
                     token, extraCookie, pid
                 )
                 if (hHit != null) {
-                    val items = extractArray(hHit.third, "payload", "response", "items")
-                    for (h in items) {
+                    for (h in extractArray(hHit.third, "payload", "response", "items")) {
                         val date = h.first("date_prepared_for", "date", "date_assigned_on").take(10)
                         val subject = h.first("subject_name").ifEmpty { "Предмет" }
                         val text = extractHwText(h)
@@ -825,7 +841,6 @@ object DiaryApi {
             }
         }
 
-        // Если отдельный эндпоинт ДЗ вернул пусто, добираем из расписания
         if (hwList.isEmpty()) {
             val todayStr = fmtDate(today)
             for (l in lessonsList) {
@@ -847,7 +862,6 @@ object DiaryApi {
             }
         }
 
-        // То же для оценок — fallback из расписания
         if (marksList.isEmpty()) {
             for (l in lessonsList) {
                 val subj = l.optString("subject")
