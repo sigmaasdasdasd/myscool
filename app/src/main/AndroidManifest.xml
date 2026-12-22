@@ -5,7 +5,7 @@
 
     <application
         android:name=".DiaryApp"
-        android:label="Дневник"
+        android:label="Дневник (диагностика)"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="false">
 
