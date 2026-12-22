@@ -479,6 +479,11 @@
     catch(e) { return true; }
   }
 
+  function notificationPermissionGranted(){
+    try { return hasBridge && typeof App.notificationPermissionGranted === 'function' ? !!App.notificationPermissionGranted() : false; }
+    catch(e) { return false; }
+  }
+
   function setControlAlerts(enabled){
     if(hasBridge && typeof App.setControlAlerts === 'function'){
       App.setControlAlerts(!!enabled);
@@ -1027,7 +1032,7 @@
     if(state.morePage==='calendar') return nav+renderCalendar();
     if(state.morePage==='achievements') return nav+renderAchievements();
     if(state.morePage==='ai') return nav+renderAI();
-    var cfg=reminderSettings(), controlAlerts=controlAlertsEnabled(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
+    var cfg=reminderSettings(), controlAlerts=controlAlertsEnabled(), notifPermission=notificationPermissionGranted(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
     var themes=[['noir','NOIR'],['chalk','CHALK'],['ocean','OCEAN'],['violet','VIOLET']];
     var themeHtml=themes.map(function(t){return '<div class="chip'+(theme===t[0]?' active':'')+'" data-theme-choice="'+t[0]+'">'+t[1]+'</div>';}).join('');
     var childrenHtml='';
@@ -1041,7 +1046,7 @@
       + '<div class="ticket"><div class="ticket-top"><div class="ticket-meta"><span class="pill '+((d.is_demo||hasTok)?'pill-lime':'pill-dark')+'">'+(d.is_demo?'● ДЕМО-РЕЖИМ':hasTok?'● ПОДКЛЮЧЕНО':'● ГОСТЬ')+'</span><span class="ticket-time mono">синхр. '+upd+'</span></div><h1 class="hero-subject" style="font-size:24px">'+esc(d.name||'Не авторизован')+'</h1><div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div></div></div>'
       + childrenHtml
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Напоминания об уроках</span><span class="sec-sub">'+(cfg.enabled?'Включены':'Выключены')+'</span></div><div class="hero-sub" style="margin-bottom:10px">Уведомлять перед началом каждого урока.</div><select class="field full" id="reminderMinutes"><option value="5" '+(cfg.minutes===5?'selected':'')+'>За 5 минут</option><option value="10" '+(cfg.minutes===10?'selected':'')+'>За 10 минут</option><option value="15" '+(cfg.minutes===15?'selected':'')+'>За 15 минут</option><option value="30" '+(cfg.minutes===30?'selected':'')+'>За 30 минут</option></select><div class="btn-row"><button class="btn btn-primary" data-act="remind-on">Включить</button><button class="btn btn-ghost" data-act="remind-off">Выключить</button></div><div class="diag-box">Android может попросить разрешение на уведомления. Время напоминаний зависит от режима энергосбережения телефона.</div></div>'
-      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Контрольные на завтра</span><span class="sec-sub">14:00</span></div><div class="hero-sub" style="margin-bottom:10px">Каждый день в 14:00 приложение проверит завтрашнее расписание. Уведомление придёт только если найдётся контрольная или проверочная работа.</div><button class="btn '+(controlAlerts?'btn-primary':'btn-ghost')+'" data-act="toggle-control-alerts">'+(controlAlerts?'✓ Уведомления включены':'Включить уведомления')+'</button></div>'
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Контрольные на завтра</span><span class="sec-sub">14:00</span></div><div class="hero-sub" style="margin-bottom:10px">Каждый день в 14:00 приложение проверит завтрашнее расписание. Уведомление придёт только если найдётся контрольная или проверочная работа.</div><div class="diag-box" style="margin-bottom:10px">'+(notifPermission?'Разрешение Android получено.':'Нужно разрешить уведомления Android.')+'</div><button class="btn '+(controlAlerts?'btn-primary':'btn-ghost')+'" data-act="toggle-control-alerts">'+(controlAlerts?(notifPermission?'✓ Уведомления включены':'Разрешить уведомления'):'Включить уведомления')+'</button></div>'
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Оформление</span></div><div class="chips-row">'+themeHtml+'</div></div>'
       + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Виджет рабочего стола</span><span class="sec-sub">'+widgetCount+' установлено</span></div><div class="hero-sub" style="margin-bottom:10px">Показывает ближайший урок и домашние задания прямо на главном экране телефона.</div><button class="btn btn-primary" data-act="widget">＋ Добавить виджет</button></div>'
       + '<div class="card"><button class="btn btn-primary" data-act="login">Войти через Госуслуги (ЕСИА)</button><div class="btn-row"><button class="btn btn-ghost" data-act="sync">↻ Обновить</button><button class="btn btn-ghost" data-act="demo">Демо-данные</button></div><button class="btn btn-danger" style="margin-top:9px" data-act="logout">Выйти из аккаунта</button></div>'
@@ -1232,7 +1237,7 @@
       else if (a === 'addevent') {var et=(document.getElementById('eventTitle')||{}).value||'',ed=(document.getElementById('eventDate')||{}).value||state.calendarDay,en=(document.getElementById('eventNote')||{}).value||'',ey=(document.getElementById('eventType')||{}).value||'Событие';if(!et.trim()){toast('Введи название события');return;}state.extras.events.push({id:'event-'+Date.now(),date:ed,title:et.trim(),note:en.trim(),type:ey});state.calendarDay=ed;state.calendarMonth=ed.slice(0,7);state.showAddEvent=false;saveExtras();render();toast('Событие сохранено');}
       else if (a === 'remind-on') setReminders(true);
       else if (a === 'remind-off') setReminders(false);
-      else if (a === 'toggle-control-alerts') setControlAlerts(!controlAlertsEnabled());
+      else if (a === 'toggle-control-alerts') setControlAlerts(!controlAlertsEnabled() || !notificationPermissionGranted());
       else if (a === 'widget') {if(hasBridge&&typeof App.pinWidget==='function')App.pinWidget();else toast('Добавление виджета доступно в Android-приложении');}
       else if (a === 'askquestion') {var question=(document.getElementById('aiQuestion')||{}).value||'';if(question.trim())openAiPrompt(question);else toast('Напиши вопрос');}
       else if (a === 'demo') {
