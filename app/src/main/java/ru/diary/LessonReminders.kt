@@ -200,7 +200,7 @@ object DiaryReminders {
             task.optString("title")
         ).filter { it.isNotBlank() }.joinToString(" ")
         if (text.isBlank()) return false
-        val target = "(самостоят\\w*|контрольн\\w*|проверочн\\w*|тест\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкр\\b|\\bкт\\b)"
+        val target = "((самостоят\\w*|самостоял\\w*)|контрольн\\w*|проверочн\\w*|тест\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкр\\b|\\bкт\\b)"
         val preparation = "(подготов\\w*|повтор\\w*|выуч\\w*|прореш\\w*|разобрать|повторить)"
         return Regex("(?i)" + preparation + ".{0,90}" + target + "|" + target + ".{0,90}" + preparation)
             .containsMatchIn(text)
