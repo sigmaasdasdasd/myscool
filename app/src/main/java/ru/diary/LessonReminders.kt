@@ -137,6 +137,7 @@ object DiaryReminders {
         val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
         val tomorrowKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(tomorrow.time)
         val data = readData(ctx)
+        if (data.optBoolean("is_demo", false)) return
         val lessons = data.optJSONArray("lessons") ?: JSONArray()
         val tests = (0 until lessons.length()).mapNotNull { index ->
             lessons.optJSONObject(index)?.takeIf {
@@ -179,7 +180,7 @@ object DiaryReminders {
             lesson.optString("title")
         )
         val pattern = Regex(
-            "(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)"
+            "(?i)(контрольн\\w*|к\\s*[/\\\\.]\\s*р\\.?|\\bкр\\b|\\bкт\\b|самостоятельн\\w*|проверочн\\w*|тест\\w*|диктант\\w*|экзамен\\w*|зач[её]т\\w*|quiz|exam|test)"
         )
         return values.any { it.isNotBlank() && pattern.containsMatchIn(it) }
     }
