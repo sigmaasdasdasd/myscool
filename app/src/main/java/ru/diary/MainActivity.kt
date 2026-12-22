@@ -41,11 +41,11 @@ class MainActivity : Activity() {
         }
         login = w
         setContentView(w)
-        w.loadUrl("https://school.mos.ru")
+        w.loadUrl("https://dnevnik.edurb.ru")
     }
 
     private fun check() {
-        val cookies = CookieManager.getInstance().getCookie("https://school.mos.ru") ?: return
+        val cookies = CookieManager.getInstance().getCookie("https://dnevnik.edurb.ru") ?: return
         val token = cookies.split("; ").firstOrNull { it.startsWith("aupd_token=") }?.substringAfter("=") ?: return
         if (login == null) return
         prefs.edit().putString("token", token).apply()
@@ -56,11 +56,17 @@ class MainActivity : Activity() {
     private fun closeLogin() { login = null; setContentView(web) }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (login != null) closeLogin() else super.onBackPressed() }
+    override fun onBackPressed() {
+        if (login != null) {
+            val n = CookieManager.getInstance().getCookie("https://dnevnik.edurb.ru")?.split("; ")?.joinToString { it.substringBefore("=") }
+            android.app.AlertDialog.Builder(this).setMessage("Cookie: $n").show()
+            closeLogin()
+        } else super.onBackPressed()
+    }
 
     private fun get(path: String, profile: String = ""): JSONObject {
         val token = prefs.getString("token", "")!!
-        val c = URL("https://school.mos.ru$path").openConnection() as HttpURLConnection
+        val c = URL("https://dnevnik.edurb.ru$path").openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 15000
         c.setRequestProperty("Authorization", "Bearer $token")
