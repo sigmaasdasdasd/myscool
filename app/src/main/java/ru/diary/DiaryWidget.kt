@@ -235,7 +235,7 @@ class DiaryWidget : AppWidgetProvider() {
             val dayLessons = lessons.filter { it.optString("date") == upcomingDate }
                 .sortedBy { it.optString("time") }
 
-            val views = RemoteViews(ctx.packageName, R.layout.widget_diary)
+            val views = RemoteViews(ctx.packageName, R.layout.widget)
             views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(ctx))
             views.setOnClickPendingIntent(R.id.w_btn_refresh, refreshIntent(ctx))
             views.setOnClickPendingIntent(R.id.w_tab_lessons, tabIntent(ctx, "lessons", 10))
