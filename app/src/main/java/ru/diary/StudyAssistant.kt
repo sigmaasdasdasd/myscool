@@ -87,7 +87,10 @@ object StudyAssistantApi {
         if (model.isBlank()) error("Укажи название модели.")
         val messages = JSONArray(historyJson)
         if (messages.length() == 0) error("Напиши вопрос помощнику.")
-        val safeMessages = JSONArray()
+        val safeMessages = JSONArray().put(JSONObject()
+            .put("role", "system")
+            .put("content", "Ты — внимательный учебный наставник. Объясняй простыми словами и по шагам, не выдумывай темы из дневника, помогай понять решение, а не просто списывать ответ. При необходимости задавай короткие уточняющие вопросы. Отвечай на русском языке.")
+        )
         val start = (messages.length() - 16).coerceAtLeast(0)
         for (i in start until messages.length()) {
             val m = messages.optJSONObject(i) ?: continue
