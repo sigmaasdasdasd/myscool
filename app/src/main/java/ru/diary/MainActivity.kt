@@ -715,10 +715,20 @@ object DiaryApi {
 
     private fun timePart(raw: String): String {
         val value = raw.trim()
-        val tIndex = value.indexOf('T')
-        if (tIndex >= 0 && value.length >= tIndex + 6) return value.substring(tIndex + 1, tIndex + 6)
-        if (value.length >= 5 && value[2] == ':') return value.substring(0, 5)
-        return ""
+        val separator = maxOf(value.lastIndexOf('T'), value.lastIndexOf(' '))
+        val candidate = if (separator >= 0 && value.length >= separator + 6) {
+            value.substring(separator + 1, separator + 6)
+        } else if (value.length >= 5) {
+            value.substring(0, 5)
+        } else {
+            ""
+        }
+        return if (
+            candidate.length == 5 &&
+            candidate[0].isDigit() && candidate[1].isDigit() &&
+            candidate[2] == ':' &&
+            candidate[3].isDigit() && candidate[4].isDigit()
+        ) candidate else ""
     }
 
     fun sync(ctx: Context): Result<JSONObject> = runCatching {
