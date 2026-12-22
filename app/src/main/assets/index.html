@@ -906,6 +906,92 @@
     return out;
   }
 
+  function renderWeek(){
+    var today=todayIso();
+    var base=new Date(+today.slice(0,4),+today.slice(5,7)-1,+today.slice(8,10));
+    var offset=(base.getDay()+6)%7;
+    base.setDate(base.getDate()-offset+state.weekOffset*7);
+    var days=[];
+    for(var i=0;i<7;i++){var x=new Date(base);x.setDate(base.getDate()+i);days.push(x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()));}
+    var labels=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'];
+    var lessons=state.data.lessons||[];
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">НЕДЕЛЬНОЕ РАСПИСАНИЕ</span><h1 class="hero-subject" style="font-size:24px">Вся неделя</h1><div class="hero-sub">Выбери день, чтобы увидеть уроки и кабинеты.</div></div></div>';
+    out+='<div class="week-nav"><button class="icon-btn" data-weeknav="-1">←</button><b>'+fmtRuShort(days[0])+' — '+fmtRuShort(days[6])+'</b><button class="icon-btn" data-weeknav="1">→</button></div>';
+    out+='<div class="week-days">';
+    days.forEach(function(day,i){var count=lessons.filter(function(l){return l.date===day;}).length;out+='<div class="week-day'+(state.day===day?' active':'')+'" data-day="'+day+'"><small>'+labels[i]+'</small><b>'+fmtDayNum(day)+'</b><i style="opacity:'+(count?1:0)+'"></i></div>';});
+    out+='</div>';
+    var selected=lessons.filter(function(l){return l.date===state.day;}).sort(function(a,b){return (a.time||'').localeCompare(b.time||'');});
+    out+='<div class="sec-head"><span class="sec-title">'+esc(fmtRuShort(state.day))+'</span><span class="sec-sub">'+selected.length+' уроков</span></div>';
+    if(!selected.length)out+='<div class="card empty"><b>Занятий нет</b>На выбранный день уроки не запланированы.</div>';
+    selected.forEach(function(l,i){out+='<div class="card"><div class="l-head"><div class="l-subj">'+(i+1)+'. '+esc(l.subject)+'</div><span class="badge mono">'+esc(l.time||'—')+(l.end_time?'–'+esc(l.end_time):'')+'</span></div>'
+      +'<div class="hero-sub" style="margin-top:6px">'+(l.room?'Кабинет '+esc(l.room):'Кабинет не указан')+(l.teacher?' · '+esc(l.teacher):'')+'</div>'
+      +(l.hw?'<div class="l-preview" style="-webkit-line-clamp:3;margin-top:9px">ДЗ: '+esc(l.hw)+'</div>':'')+'</div>';});
+    return out;
+  }
+
+  function renderCalendar(){
+    var ym=state.calendarMonth.split('-'),year=+ym[0],month=+ym[1]-1;
+    var first=new Date(year,month,1),offset=(first.getDay()+6)%7,total=new Date(year,month+1,0).getDate();
+    var monthName=first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+    var events=state.extras.events||[];
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">ШКОЛЬНЫЙ КАЛЕНДАРЬ</span><h1 class="hero-subject" style="font-size:24px">События и даты</h1><div class="hero-sub">Контрольные, проекты, собрания и личные напоминания.</div></div></div>';
+    out+='<div class="card"><div class="calendar-nav"><button class="icon-btn" data-monthshift="-1">←</button><b style="text-transform:capitalize">'+esc(monthName)+'</b><button class="icon-btn" data-monthshift="1">→</button></div>';
+    ['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].forEach(function(w){out+='<div class="calendar-weekday">'+w+'</div>';});
+    out+='<div class="calendar-grid">';
+    for(var c=0;c<offset;c++)out+='<div></div>';
+    for(var day=1;day<=total;day++){
+      var iso=year+'-'+pad(month+1)+'-'+pad(day),hasEvent=events.some(function(e){return e.date===iso;});
+      out+='<button class="calendar-day'+(iso===state.calendarDay?' selected':'')+(iso===todayIso()?' today':'')+'" data-calday="'+iso+'">'+day+(hasEvent?'<em></em>':'')+'</button>';
+    }
+    out+='</div></div>';
+    var dayEvents=events.filter(function(e){return e.date===state.calendarDay;});
+    out+='<div class="sec-head"><span class="sec-title">'+esc(fmtRuShort(state.calendarDay))+'</span><span class="sec-sub">'+dayEvents.length+' событий</span></div>';
+    out+='<div class="card"><button class="btn btn-primary" data-act="toggle-addevent">＋ Добавить событие</button>';
+    if(state.showAddEvent)out+='<div class="form-grid" style="margin-top:12px">'
+      +'<input class="field full" id="eventTitle" placeholder="Название: контрольная, экскурсия...">'
+      +'<input class="field" id="eventDate" type="date" value="'+esc(state.calendarDay)+'">'
+      +'<select class="field" id="eventType"><option>Событие</option><option>Контрольная</option><option>Проект</option><option>Личное</option></select>'
+      +'<textarea class="field full" id="eventNote" rows="2" placeholder="Подробности (необязательно)"></textarea>'
+      +'<button class="btn btn-primary field full" data-act="addevent">Сохранить событие</button></div>';
+    out+='</div>';
+    if(!dayEvents.length)out+='<div class="card empty"><b>Пока пусто</b>Добавь сюда важную школьную дату.</div>';
+    dayEvents.forEach(function(e){out+='<div class="card"><div class="l-head"><b>'+esc(e.title)+'</b><span class="badge">'+esc(e.type||'Событие')+'</span></div>'
+      +(e.note?'<div class="hw-text" style="margin-top:8px">'+esc(e.note)+'</div>':'')
+      +'<div style="text-align:right;margin-top:8px"><button class="mini-action" data-deleteevent="'+esc(e.id)+'">Удалить</button></div></div>';});
+    return out;
+  }
+
+  function renderAchievements(){
+    var all=(state.data.hw||[]).concat(state.extras.customHw||[]);
+    var completed=all.filter(function(h){return state.done.has(h.id);}).length;
+    var marks=state.data.marks||[],fives=marks.filter(function(m){return !m.is_point&&String(m.value)==='5';}).length;
+    var stats=calcStats(marks),xp=completed*10+fives*5+Math.max(0,stats.streak-1)*15;
+    var list=[
+      {icon:'🚀',name:'Первый шаг',desc:'Выполнить первое задание',ok:completed>=1},
+      {icon:'📚',name:'Пять готово',desc:'Закрыть 5 домашних заданий',ok:completed>=5},
+      {icon:'🏅',name:'Десятка',desc:'Закрыть 10 домашних заданий',ok:completed>=10},
+      {icon:'🧠',name:'Учёный',desc:'Получить 5 пятёрок',ok:fives>=5},
+      {icon:'🔥',name:'На волне',desc:'Серия из 5 оценок 4 или 5',ok:stats.streak>=5},
+      {icon:'⭐',name:'Отличник',desc:'Средний балл не ниже 4,5',ok:stats.totalW>0&&stats.gpa>=4.5},
+      {icon:'💯',name:'Марафонец',desc:'Выполнить 25 заданий',ok:completed>=25},
+      {icon:'🎓',name:'Легенда дневника',desc:'Выполнить 50 заданий',ok:completed>=50}
+    ];
+    var unlocked=list.filter(function(x){return x.ok;}).length;
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">ДОСТИЖЕНИЯ</span><h1 class="hero-subject" style="font-size:26px">'+xp+' XP</h1><div class="hero-sub">Открыто '+unlocked+' из '+list.length+' наград. Очки начисляются за реальные отметки.</div></div></div><div class="achievement-grid">';
+    list.forEach(function(x){out+='<div class="achievement'+(x.ok?'':' locked')+'"><div class="achievement-icon">'+x.icon+'</div><b>'+esc(x.name)+(x.ok?' ✓':'')+'</b><small>'+esc(x.desc)+'</small></div>';});
+    return out+'</div>';
+  }
+
+  function renderAI(){
+    var tasks=(state.data.hw||[]).concat(state.extras.customHw||[]).filter(function(h){return !state.done.has(h.id);}).slice(0,8);
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">УЧЕБНЫЙ ПОМОЩНИК</span><h1 class="hero-subject" style="font-size:24px">Разберём домашку</h1><div class="hero-sub">Выбери задание — откроется ChatGPT с готовым запросом. Можно изменить формулировку.</div></div></div>';
+    out+='<div class="card"><textarea class="field full" id="aiQuestion" rows="3" placeholder="Например: объясни квадратные уравнения простыми словами..."></textarea><button class="btn btn-primary" style="margin-top:9px" data-act="askquestion">Спросить помощника ↗</button><div class="diag-box">Помощник открывается во внешнем ChatGPT. Для этого нужен интернет и вход в свой аккаунт. Не отправляй пароли и личные данные.</div></div>';
+    out+='<div class="sec-head"><span class="sec-title">Спросить по домашнему заданию</span></div>';
+    if(!tasks.length)out+='<div class="card empty"><b>Нет незакрытых заданий</b>Можно задать вопрос выше.</div>';
+    tasks.forEach(function(h){out+='<div class="card"><b>'+esc(h.subject)+'</b><div class="hw-text" style="margin:6px 0 10px">'+esc(h.text)+'</div><button class="btn btn-ghost" data-aihw="'+esc(h.id)+'">Объяснить и помочь ↗</button></div>';});
+    return out;
+  }
+
   function renderMore(){
     var d=state.data, hasTok=hasBridge?App.hasToken():false;
     var upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
