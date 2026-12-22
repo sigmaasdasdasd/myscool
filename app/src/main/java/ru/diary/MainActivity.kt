@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Bundle
 import android.webkit.*
+import android.webkit.CookieManager
 import org.json.*
 import java.net.*
 import java.time.*
