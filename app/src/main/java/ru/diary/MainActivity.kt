@@ -1063,6 +1063,7 @@ object DiaryApi {
             .putString("last_error", warnings.distinct().joinToString("\n"))
             .apply()
 
+        DiaryReminders.schedule(ctx)
         DiaryWidget.updateAll(ctx)
         data
     }.onFailure { err ->
