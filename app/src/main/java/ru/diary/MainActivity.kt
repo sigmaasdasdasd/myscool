@@ -166,6 +166,19 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun controlAlertsEnabled(): Boolean = prefs.getBoolean("control_alerts_enabled", true)
+
+        @JavascriptInterface fun setControlAlerts(enabled: Boolean) {
+            prefs.edit().putBoolean("control_alerts_enabled", enabled).apply()
+            if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runOnUiThread { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4202) }
+            } else {
+                DiaryReminders.scheduleControlCheck(this@MainActivity)
+            }
+        }
+
         @JavascriptInterface fun setReminders(enabled: Boolean, minutes: Int) {
             prefs.edit()
                 .putBoolean("reminders_enabled", enabled)
@@ -583,6 +596,15 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4202) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                DiaryReminders.scheduleControlCheck(this)
+                js("toast('Уведомления о контрольных включены')")
+            } else {
+                prefs.edit().putBoolean("control_alerts_enabled", false).apply()
+                js("toast('Разреши уведомления в настройках Android')")
+            }
+        }
         if (requestCode == 4202) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 DiaryReminders.scheduleControlCheck(this)
