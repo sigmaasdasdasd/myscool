@@ -48,7 +48,7 @@ private object ExtraWidgetData {
         if (item.optBoolean("is_control", false) || item.optBoolean("is_test", false)) return true
         val text = listOf("assessment", "control", "topic", "title", "text", "description")
             .joinToString(" ") { item.optString(it) }
-        return Regex("(?i)(контрольн\\w*|самостоятельн\\w*|проверочн\\w*|\\\bкт\\\b|\\\bкр\\\b|тест\\w*)")
+        return Regex("(?i)(контрольн\\w*|самостоятельн\\w*|проверочн\\w*|\\bкт\\b|\\bкр\\b|тест\\w*)")
             .containsMatchIn(text)
     }
 }
