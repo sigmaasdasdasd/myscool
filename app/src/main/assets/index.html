@@ -25,6 +25,8 @@
     --dock: rgba(20, 22, 28, 0.90);
     --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
   }
+  body.theme-ocean:not(.chalk) { --bg:#071923; --dot:#153747; --card:#0d2633; --card2:#153746; --line:#204657; --ink:#e8f7ff; --muted:#8aaebd; --hero:#dff7ff; --hero-ink:#08202b; --hero-muted:#52717d; --hero-line:#c1e4ee; --accent:#36d6c4; --accent-ink:#062126; --dock:rgba(7,25,35,.94); }
+  body.theme-violet:not(.chalk) { --bg:#171127; --dot:#30244a; --card:#211936; --card2:#2b2143; --line:#3a2c56; --ink:#f6efff; --muted:#ab9ac5; --hero:#f0e8ff; --hero-ink:#21152f; --hero-muted:#79688f; --hero-line:#d7c8ef; --accent:#d2a7ff; --accent-ink:#241333; --dock:rgba(23,17,39,.94); }
   body.chalk {
     --bg: #f2eee6;
     --dot: #dcd5c8;
@@ -255,7 +257,7 @@
     position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 40;
     background: var(--dock); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 6px;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
     box-shadow: 0 16px 38px rgba(0,0,0,.42);
   }
   .dock-btn {
@@ -308,6 +310,34 @@
     background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
     padding: 10px; font-size: 11px; line-height: 1.5; word-break: break-all; margin-top: 10px; color: var(--muted);
   }
+  .week-nav, .calendar-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0 12px; }
+  .week-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin-bottom:14px; }
+  .week-day { min-width:0; padding:10px 2px; border:1px solid var(--line); background:var(--card); border-radius:13px; text-align:center; cursor:pointer; }
+  .week-day.active { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .week-day b { display:block; font-size:15px; }
+  .week-day small { display:block; font-size:9px; opacity:.7; }
+  .week-day i { display:inline-block; width:5px; height:5px; border-radius:50%; margin:5px 1px 0; background:var(--muted); }
+  .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+  .calendar-weekday { text-align:center; color:var(--muted); font-size:10px; font-weight:900; padding:5px 0; }
+  .calendar-day { min-height:44px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); padding:6px 2px; text-align:center; cursor:pointer; font-weight:800; }
+  .calendar-day.muted { opacity:.25; }
+  .calendar-day.selected { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  .calendar-day.today { outline:1px solid var(--accent); }
+  .calendar-day em { display:block; width:5px; height:5px; margin:4px auto 0; background:var(--coral); border-radius:50%; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .field { width:100%; min-width:0; border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:12px; padding:12px; font:inherit; font-size:13px; }
+  .field.full { grid-column:1/-1; }
+  .achievement-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .achievement { border:1px solid var(--line); background:var(--card); border-radius:16px; padding:12px; min-width:0; }
+  .achievement.locked { opacity:.45; }
+  .achievement-icon { font-size:24px; margin-bottom:5px; }
+  .achievement b { display:block; font-size:12px; }
+  .achievement small { display:block; color:var(--muted); font-size:10px; line-height:1.4; margin-top:4px; }
+  .hw-actions { display:flex; align-items:center; gap:6px; }
+  .mini-action { border:1px solid var(--line); background:var(--card2); color:var(--muted); border-radius:9px; padding:5px 8px; font-size:11px; font-weight:800; cursor:pointer; }
+  .dock-btn { padding:9px 2px; font-size:10px; }
+  .dock-btn .ic { font-size:15px; }
+  @media (max-width:360px) { .dock-btn { font-size:9px; } .dock-btn .ic { font-size:14px; } .week-days { gap:3px; } .week-day { padding:8px 1px; } }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -329,6 +359,7 @@
 
 <nav class="dock">
   <button class="dock-btn active" data-tab="today"><span class="ic">◉</span><span>Сегодня</span></button>
+  <button class="dock-btn" data-tab="week"><span class="ic">▦</span><span>Неделя</span></button>
   <button class="dock-btn" data-tab="hw"><span class="ic">✓</span><span>ДЗ</span><span class="dock-badge hidden" id="hwBadge">0</span></button>
   <button class="dock-btn" data-tab="marks"><span class="ic">▲</span><span>Оценки</span></button>
   <button class="dock-btn" data-tab="more"><span class="ic">≡</span><span>Пульт</span></button>
@@ -354,7 +385,14 @@
     simWeight: 1,
     simQueue: [],
     showDiag: false,
-    toastTimer: null
+    toastTimer: null,
+    extras: {events:[], customHw:[]},
+    weekOffset: 0,
+    calendarMonth: todayIso().slice(0,7),
+    calendarDay: todayIso(),
+    showAddEvent: false,
+    showAddHw: false,
+    morePage: 'main'
   };
 
   function esc(s) {
@@ -410,8 +448,43 @@
       var dr = hasBridge ? App.doneList() : (localStorage.getItem('diary_done') || '[]');
       state.done = new Set(JSON.parse(dr || '[]'));
     } catch(e) { state.done = new Set(); }
+    var er = '{}';
+    try { er = hasBridge && typeof App.extras === 'function' ? App.extras() : (localStorage.getItem('diary_extras') || '{}'); } catch(e) {}
+    try { state.extras = JSON.parse(er || '{}'); } catch(e) { state.extras = {}; }
+    if (!Array.isArray(state.extras.events)) state.extras.events = [];
+    if (!Array.isArray(state.extras.customHw)) state.extras.customHw = [];
     var theme = hasBridge ? App.theme() : (localStorage.getItem('diary_theme') || 'noir');
+    document.body.classList.remove('chalk','theme-ocean','theme-violet');
     document.body.classList.toggle('chalk', theme === 'chalk');
+    document.body.classList.toggle('theme-ocean', theme === 'ocean');
+    document.body.classList.toggle('theme-violet', theme === 'violet');
+  }
+
+  function saveExtras(){
+    var raw = JSON.stringify(state.extras);
+    if (hasBridge && typeof App.saveExtras === 'function') App.saveExtras(raw);
+    else localStorage.setItem('diary_extras', raw);
+  }
+
+  function reminderSettings(){
+    try {
+      var raw = hasBridge && typeof App.reminderSettings === 'function' ? App.reminderSettings() : (localStorage.getItem('diary_reminders') || '{}');
+      var r = JSON.parse(raw || '{}');
+      return {enabled:!!r.enabled, minutes:[5,10,15,30].indexOf(+r.minutes)>=0 ? +r.minutes : 10};
+    } catch(e) { return {enabled:false, minutes:10}; }
+  }
+
+  function setReminders(enabled){
+    var select = document.getElementById('reminderMinutes');
+    var minutes = select ? +select.value : 10;
+    var cfg = {enabled:!!enabled, minutes:minutes};
+    if (hasBridge && typeof App.setReminders === 'function') {
+      App.setReminders(cfg.enabled, cfg.minutes);
+      toast(cfg.enabled ? 'Запросил разрешение на уведомления' : 'Напоминания выключены');
+    } else {
+      localStorage.setItem('diary_reminders', JSON.stringify(cfg));
+      toast('Системные уведомления работают в Android-приложении');
+    }
   }
   function saveDone(){
     var arr = JSON.stringify(Array.from(state.done));
@@ -703,7 +776,7 @@
   }
 
   function renderHw(){
-    var all = (state.data.hw || []).slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
+    var all = (state.data.hw || []).concat(state.extras.customHw || []).slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
     var doneCount = all.filter(function(h){ return state.done.has(h.id); }).length;
     var pct = all.length ? Math.round(doneCount / all.length * 100) : 0;
 
@@ -729,6 +802,13 @@
       if (state.hwFilter === 'done') return d;
       return true;
     });
+    out += '<div class="card"><button class="btn btn-primary" data-act="toggle-addhw">＋ Добавить своё задание</button>';
+    if (state.showAddHw) out += '<div class="form-grid" style="margin-top:12px">'
+      + '<input class="field full" id="newHwSubject" placeholder="Предмет, например: Алгебра">'
+      + '<input class="field" id="newHwDate" type="date" value="'+todayIso()+'">'
+      + '<textarea class="field full" id="newHwText" rows="3" placeholder="Что нужно сделать?"></textarea>'
+      + '<button class="btn btn-primary field full" data-act="addhw">Сохранить задание</button></div>';
+    out += '</div>';
     if (!list.length) return out + '<div class="card empty"><b>Пусто</b>Здесь пока нет домашних заданий.</div>';
 
     var tomorrow = addDays(todayIso(), 1);
@@ -742,7 +822,9 @@
         + '<div class="hw-body"><div class="hw-top">'
         + '<span class="hw-subj">'+esc(h.subject)+'</span>'
         + '<span class="hw-date mono" style="'+(isUrgent?'color:var(--coral)':'')+'">'+esc(dLbl)+'</span></div>'
-        + '<div class="hw-text">'+esc(h.text)+'</div></div></div>';
+        + '<div class="hw-text">'+esc(h.text)+'</div>'
+        + (h.created_by_user ? '<div class="hw-actions" style="margin-top:8px"><button class="mini-action" data-deletehw="'+esc(h.id)+'">Удалить своё задание</button></div>' : '')
+        + '</div></div>';
     });
     return out;
   }
@@ -776,6 +858,17 @@
       + '</div>'
       + '<div class="dist-legend mono"><span>5: '+st.counts[5]+'</span><span>4: '+st.counts[4]+'</span><span>3: '+st.counts[3]+'</span><span>2: '+st.counts[2]+'</span></div>'
       + '</div>';
+
+    var ranked = st.subjects.filter(function(x){ return x.w > 0; }).slice().sort(function(a,b){ return b.gpa-a.gpa; });
+    var validMarks = marks.filter(function(m){ return !m.is_point && /^[1-5]$/.test(String(m.value||'')); }).slice().sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); });
+    var recent = validMarks.slice(0,7), previous = validMarks.slice(7,14);
+    function avgRows(rows){ return rows.length ? rows.reduce(function(sum,m){ return sum + Number(m.value); },0)/rows.length : null; }
+    var recentAvg = avgRows(recent), previousAvg = avgRows(previous);
+    var trendText = recentAvg == null ? 'Недостаточно данных для динамики' : previousAvg == null ? 'Собираем историю оценок' : (recentAvg-previousAvg >= 0 ? 'Рост на ' : 'Снижение на ')+Math.abs(recentAvg-previousAvg).toFixed(2)+' за последние оценки';
+    out += '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Разбор успеваемости</span><span class="sec-sub">последние 7 оценок</span></div>'
+      + '<div class="btn-row"><div><div class="stat-val mono" style="font-size:22px">'+(ranked.length?esc(ranked[0].subject):'—')+'</div><div class="stat-lbl">Сильный предмет</div></div>'
+      + '<div><div class="stat-val mono" style="font-size:22px">'+(ranked.length?esc(ranked[ranked.length-1].subject):'—')+'</div><div class="stat-lbl">Нужно подтянуть</div></div></div>'
+      + '<div style="font-size:12px;color:var(--muted);margin-top:12px">'+esc(trendText)+(recentAvg==null?'':' · средний балл '+recentAvg.toFixed(2))+'</div></div>';
 
     out += '<div class="sec-head"><span class="sec-title">По предметам · жми для симулятора</span></div>'
       + '<div class="chips-row">'
@@ -814,53 +907,33 @@
   }
 
   function renderMore(){
-    var d = state.data;
-    var hasTok = hasBridge ? App.hasToken() : false;
-    var upd = d.updated_at ? new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '—';
-    var diag = {baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
-    if (hasBridge) {
-      try { diag = JSON.parse(App.diagnostics()); } catch (e) {}
+    var d=state.data, hasTok=hasBridge?App.hasToken():false;
+    var upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
+    var diag={baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
+    if(hasBridge){try{diag=JSON.parse(App.diagnostics());}catch(e){}}
+    var pages=[['main','Настройки'],['calendar','Календарь'],['achievements','Награды'],['ai','Помощник']];
+    var nav='<div class="chips-row">'+pages.map(function(p){return '<div class="chip'+(state.morePage===p[0]?' active':'')+'" data-morepage="'+p[0]+'">'+p[1]+'</div>';}).join('')+'</div>';
+    if(state.morePage==='calendar') return nav+renderCalendar();
+    if(state.morePage==='achievements') return nav+renderAchievements();
+    if(state.morePage==='ai') return nav+renderAI();
+    var cfg=reminderSettings(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
+    var themes=[['noir','NOIR'],['chalk','CHALK'],['ocean','OCEAN'],['violet','VIOLET']];
+    var themeHtml=themes.map(function(t){return '<div class="chip'+(theme===t[0]?' active':'')+'" data-theme-choice="'+t[0]+'">'+t[1]+'</div>';}).join('');
+    var childrenHtml='';
+    if(d.children&&d.children.length>1){
+      childrenHtml='<div class="sec-head" style="margin-top:14px"><span class="sec-title">Ученик</span></div><div class="chips-row">';
+      d.children.forEach(function(c,i){childrenHtml+='<div class="chip'+(i===d.child_idx?' active':'')+'" data-child="'+i+'">'+esc(c.name)+'</div>';});
+      childrenHtml+='</div>';
     }
-
-    var childrenHtml = '';
-    if (d.children && d.children.length > 1) {
-      childrenHtml = '<div class="sec-head" style="margin-top:14px"><span class="sec-title">Ученик</span></div><div class="chips-row">';
-      d.children.forEach(function(c, i){
-        childrenHtml += '<div class="chip'+(i===d.child_idx?' active':'')+'" data-child="'+i+'">'+esc(c.name)+'</div>';
-      });
-      childrenHtml += '</div>';
-    }
-
-    return '<div class="ticket"><div class="ticket-top">'
-      + '<div class="ticket-meta"><span class="pill '+((d.is_demo || hasTok)?'pill-lime':'pill-dark')+'">'+(d.is_demo?'● ДЕМО-РЕЖИМ':hasTok?'● ПОДКЛЮЧЕНО':'● ГОСТЬ')+'</span>'
-      + '<span class="ticket-time mono">синхр. '+upd+'</span></div>'
-      + '<h1 class="hero-subject" style="font-size:24px">'+esc(d.name || 'Не авторизован')+'</h1>'
-      + '<div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div>'
-      + '</div></div>'
+    var widgetCount=hasBridge?App.widgetCount():0;
+    return nav
+      + '<div class="ticket"><div class="ticket-top"><div class="ticket-meta"><span class="pill '+((d.is_demo||hasTok)?'pill-lime':'pill-dark')+'">'+(d.is_demo?'● ДЕМО-РЕЖИМ':hasTok?'● ПОДКЛЮЧЕНО':'● ГОСТЬ')+'</span><span class="ticket-time mono">синхр. '+upd+'</span></div><h1 class="hero-subject" style="font-size:24px">'+esc(d.name||'Не авторизован')+'</h1><div class="hero-sub">dnevnik.edurb.ru · Республика Башкортостан</div></div></div>'
       + childrenHtml
-      + '<div class="card">'
-      + '<button class="btn btn-primary" data-act="login">Войти через Госуслуги (ЕСИА)</button>'
-      + '<div class="btn-row">'
-      + '<button class="btn btn-ghost" data-act="sync">↻ Обновить</button>'
-      + '<button class="btn btn-ghost" data-act="theme">'+(document.body.classList.contains('chalk')?'Тема NOIR':'Тема CHALK')+'</button>'
-      + '</div>'
-      + '<div class="btn-row">'
-      + '<button class="btn btn-ghost" data-act="demo">Демо-данные</button>'
-      + '<button class="btn btn-danger" data-act="logout">Выйти</button>'
-      + '</div></div>'
-      + '<div class="card">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" data-act="diag">'
-      + '<span class="sec-title" style="color:var(--ink)">Диагностика API</span>'
-      + '<span class="mono" style="font-size:12px;color:var(--muted)">'+(state.showDiag?'Скрыть ▲':'Показать ▼')+'</span></div>'
-      + (state.showDiag ? '<div class="diag-box mono">'
-        + '<div><b>Host:</b> '+esc(diag.baseUrl)+'</div>'
-        + '<div><b>Token:</b> '+esc(diag.token)+'</div>'
-        + '<div><b>Profile-Id:</b> '+esc(diag.profileId || '—')+'</div>'
-        + (diag.lastError ? '<div style="color:var(--coral);margin-top:6px"><b>Ошибка:</b> '+esc(diag.lastError)+'</div>' : '')
-        + '<div style="margin-top:8px"><b>Найденные URL:</b><br>'+esc(diag.urls || 'пока пусто').replace(/\n/g,'<br>')+'</div>'
-        + '<div style="margin-top:10px"><button class="btn btn-ghost" data-act="copydiag">Копировать лог</button></div>'
-        + '</div>' : '')
-      + '</div>';
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Напоминания об уроках</span><span class="sec-sub">'+(cfg.enabled?'Включены':'Выключены')+'</span></div><div class="hero-sub" style="margin-bottom:10px">Уведомлять перед началом каждого урока.</div><select class="field full" id="reminderMinutes"><option value="5" '+(cfg.minutes===5?'selected':'')+'>За 5 минут</option><option value="10" '+(cfg.minutes===10?'selected':'')+'>За 10 минут</option><option value="15" '+(cfg.minutes===15?'selected':'')+'>За 15 минут</option><option value="30" '+(cfg.minutes===30?'selected':'')+'>За 30 минут</option></select><div class="btn-row"><button class="btn btn-primary" data-act="remind-on">Включить</button><button class="btn btn-ghost" data-act="remind-off">Выключить</button></div><div class="diag-box">Android может попросить разрешение на уведомления. Время напоминаний зависит от режима энергосбережения телефона.</div></div>'
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Оформление</span></div><div class="chips-row">'+themeHtml+'</div></div>'
+      + '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Виджет рабочего стола</span><span class="sec-sub">'+widgetCount+' установлено</span></div><div class="hero-sub" style="margin-bottom:10px">Показывает ближайший урок и домашние задания прямо на главном экране телефона.</div><button class="btn btn-primary" data-act="widget">＋ Добавить виджет</button></div>'
+      + '<div class="card"><button class="btn btn-primary" data-act="login">Войти через Госуслуги (ЕСИА)</button><div class="btn-row"><button class="btn btn-ghost" data-act="sync">↻ Обновить</button><button class="btn btn-ghost" data-act="demo">Демо-данные</button></div><button class="btn btn-danger" style="margin-top:9px" data-act="logout">Выйти из аккаунта</button></div>'
+      + '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" data-act="diag"><span class="sec-title" style="color:var(--ink)">Диагностика API</span><span class="mono" style="font-size:12px;color:var(--muted)">'+(state.showDiag?'Скрыть ▲':'Показать ▼')+'</span></div>'+(state.showDiag?'<div class="diag-box mono"><div><b>Host:</b> '+esc(diag.baseUrl)+'</div><div><b>Token:</b> '+esc(diag.token)+'</div><div><b>Profile-Id:</b> '+esc(diag.profileId||'—')+'</div>'+(diag.lastError?'<div style="color:var(--coral);margin-top:6px"><b>Ошибка:</b> '+esc(diag.lastError)+'</div>':'')+'<div style="margin-top:8px"><b>Найденные URL:</b><br>'+esc(diag.urls||'пока пусто').replace(/\n/g,'<br>')+'</div><div style="margin-top:10px"><button class="btn btn-ghost" data-act="copydiag">Копировать лог</button></div></div>':'')+'</div>';
   }
 
   function renderSim(){
@@ -932,6 +1005,7 @@
 
     var view = document.getElementById('view');
     if (state.tab === 'today') view.innerHTML = renderToday();
+    else if (state.tab === 'week') view.innerHTML = renderWeek();
     else if (state.tab === 'hw') view.innerHTML = renderHw();
     else if (state.tab === 'marks') view.innerHTML = renderMarks();
     else view.innerHTML = renderMore();
@@ -951,10 +1025,22 @@
   };
 
   function toggleTheme(){
-    var next = document.body.classList.contains('chalk') ? 'noir' : 'chalk';
-    document.body.classList.toggle('chalk', next === 'chalk');
+    var order=['noir','chalk','ocean','violet'];
+    var current=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
+    var next=order[(order.indexOf(current)+1)%order.length];
+    document.body.classList.remove('chalk','theme-ocean','theme-violet');
+    document.body.classList.toggle('chalk',next==='chalk');
+    document.body.classList.toggle('theme-ocean',next==='ocean');
+    document.body.classList.toggle('theme-violet',next==='violet');
     if (hasBridge) App.saveTheme(next); else localStorage.setItem('diary_theme', next);
     if (state.tab === 'more') render();
+  }
+
+  function openAiPrompt(question){
+    var prompt='Помоги школьнику разобраться с заданием. Объясни тему простыми словами, затем разбери решение пошагово, проверь ответ и в конце задай 2 коротких вопроса для самопроверки. Не ограничивайся готовым ответом.\n\n'+question;
+    var url='https://chatgpt.com/?q='+encodeURIComponent(prompt);
+    if(hasBridge&&typeof App.openExternal==='function') App.openExternal(url);
+    else window.open(url,'_blank');
   }
 
   function doSync(){
@@ -969,6 +1055,22 @@
 
     var dayEl = e.target.closest('[data-day]');
     if (dayEl) { state.day = dayEl.getAttribute('data-day'); render(); return; }
+    var weekNav=e.target.closest('[data-weeknav]');
+    if(weekNav){state.weekOffset+=Number(weekNav.getAttribute('data-weeknav'));render();return;}
+    var calDay=e.target.closest('[data-calday]');
+    if(calDay){state.calendarDay=calDay.getAttribute('data-calday');render();return;}
+    var monthNav=e.target.closest('[data-monthshift]');
+    if(monthNav){var mp=state.calendarMonth.split('-');var md=new Date(+mp[0],+mp[1]-1+Number(monthNav.getAttribute('data-monthshift')),1);state.calendarMonth=md.getFullYear()+'-'+pad(md.getMonth()+1);render();return;}
+    var morePage=e.target.closest('[data-morepage]');
+    if(morePage){state.morePage=morePage.getAttribute('data-morepage');render();return;}
+    var themeChoice=e.target.closest('[data-theme-choice]');
+    if(themeChoice){var th=themeChoice.getAttribute('data-theme-choice');document.body.classList.remove('chalk','theme-ocean','theme-violet');document.body.classList.toggle('chalk',th==='chalk');document.body.classList.toggle('theme-ocean',th==='ocean');document.body.classList.toggle('theme-violet',th==='violet');if(hasBridge)App.saveTheme(th);else localStorage.setItem('diary_theme',th);render();return;}
+    var delEvent=e.target.closest('[data-deleteevent]');
+    if(delEvent){var eventId=delEvent.getAttribute('data-deleteevent');state.extras.events=state.extras.events.filter(function(x){return x.id!==eventId;});saveExtras();render();return;}
+    var delHw=e.target.closest('[data-deletehw]');
+    if(delHw){var hwId=delHw.getAttribute('data-deletehw');state.extras.customHw=state.extras.customHw.filter(function(x){return x.id!==hwId;});state.done.delete(hwId);saveDone();saveExtras();render();return;}
+    var aiHw=e.target.closest('[data-aihw]');
+    if(aiHw){var ask=(state.data.hw||[]).concat(state.extras.customHw||[]).find(function(x){return x.id===aiHw.getAttribute('data-aihw');});if(ask)openAiPrompt(ask.subject+'\n'+ask.text);return;}
 
     var lessonEl = e.target.closest('[data-lesson]');
     if (lessonEl) {
@@ -1012,6 +1114,14 @@
       if (a === 'login') { if (hasBridge) App.login(); else toast('Откройте в Android-приложении'); }
       else if (a === 'sync') doSync();
       else if (a === 'theme') toggleTheme();
+      else if (a === 'toggle-addhw') {state.showAddHw=!state.showAddHw;render();}
+      else if (a === 'addhw') {var hs=(document.getElementById('newHwSubject')||{}).value||'', hd=(document.getElementById('newHwDate')||{}).value||todayIso(), ht=(document.getElementById('newHwText')||{}).value||'';if(!hs.trim()||!ht.trim()){toast('Заполни предмет и задание');return;}state.extras.customHw.push({id:'custom-'+Date.now(),date:hd,subject:hs.trim(),text:ht.trim(),created_by_user:true});state.showAddHw=false;saveExtras();render();toast('Задание добавлено');}
+      else if (a === 'toggle-addevent') {state.showAddEvent=!state.showAddEvent;render();}
+      else if (a === 'addevent') {var et=(document.getElementById('eventTitle')||{}).value||'',ed=(document.getElementById('eventDate')||{}).value||state.calendarDay,en=(document.getElementById('eventNote')||{}).value||'',ey=(document.getElementById('eventType')||{}).value||'Событие';if(!et.trim()){toast('Введи название события');return;}state.extras.events.push({id:'event-'+Date.now(),date:ed,title:et.trim(),note:en.trim(),type:ey});state.calendarDay=ed;state.calendarMonth=ed.slice(0,7);state.showAddEvent=false;saveExtras();render();toast('Событие сохранено');}
+      else if (a === 'remind-on') setReminders(true);
+      else if (a === 'remind-off') setReminders(false);
+      else if (a === 'widget') {if(hasBridge&&typeof App.pinWidget==='function')App.pinWidget();else toast('Добавление виджета доступно в Android-приложении');}
+      else if (a === 'askquestion') {var question=(document.getElementById('aiQuestion')||{}).value||'';if(question.trim())openAiPrompt(question);else toast('Напиши вопрос');}
       else if (a === 'demo') {
         var demo = buildDemo();
         state.data = demo;
