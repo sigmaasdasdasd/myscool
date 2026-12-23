@@ -49,10 +49,10 @@ def phone(d,scene,t):
     sy+=91
     if scene in (0,1):
         rr(d,(sx,sy,x+w-27,sy+174),23,LIME)
-        txt(d,(sx+22,sy+20),"СЕГОДНЯ",F12,(43,55,13)); txt(d,(sx+22,sy+53),"ТВОЙ ДЕНЬ",F28,(15,20,7))
-        txt(d,(sx+22,sy+91),"4 урока  ·  3 задания",F14,(55,67,26))
+        txt(d,(sx+22,sy+20),"СЕГОДНЯ",F12,(43,55,13)); txt(d,(sx+22,sy+53),"DIARY LIFE",F28,(15,20,7))
+        txt(d,(sx+22,sy+91),"УРОВЕНЬ 01  ·  0 XP",F14,(55,67,26))
         rr(d,(sx+22,sy+130,x+w-51,sy+139),5,(168,207,0)); rr(d,(sx+22,sy+130,sx+245,sy+139),5,(34,45,0))
-        txt(d,(sx+22,sy+153),"68% выполнено",F12,(47,61,9)); sy+=192
+        txt(d,(sx+22,sy+153),"ТВОЯ НЕДЕЛЯ  ·  ТВОЙ РИТМ",F12,(47,61,9)); sy+=192
         txt(d,(sx,sy),"БЛИЖАЙШИЙ УРОК",F12,MUTED); sy+=26
         for i,(name,tm) in enumerate([("Математика","09:00"),("История","09:50"),("Английский","10:45")]):
             yy=sy+i*65; rr(d,(sx,yy,x+w-27,yy+54),14,(28,33,36),(48,55,58))
@@ -100,13 +100,13 @@ def phone(d,scene,t):
         txt(d,(x+75+i*72,y+h-39),ic,F16,LIME if i==scene%5 else (153,161,158),"mm")
 
 SCENES=[
-("STUDY SPACE  /  2.03","ТВОЯ УЧЁБА.","БЕЗ ХАОСА.","Один понятный центр для всей школьной жизни.",0),
+("STUDY SPACE  /  2.04","ТВОЯ УЧЁБА.","ТВОЙ РИТМ.","Живой учебный интерфейс с прогрессом и личными рекордами.",0),
 ("01  /  МОЙ ДЕНЬ","Начни день","с ясным планом.","Уроки, задачи и прогресс собраны на одном экране.",1),
 ("02  /  ПЛАНИРОВАНИЕ","Неделя","под контролем.","Быстрый взгляд на уроки, время и кабинеты.",2),
 ("03  /  ЗАДАНИЯ","Меньше хаоса.","Больше сделанного.","Отмечай готовое и держи дедлайны на виду.",3),
 ("04  /  АНАЛИТИКА","Видишь прогресс.","Понимаешь цель.","Средний балл и динамика по предметам в одном месте.",4),
 ("05  /  ИНСТРУМЕНТЫ","Твоё учебное","пространство.","Заметки, календарь, привычки, карточки и AI-помощник.",5),
-("DIARY 2.03","Учёба в твоём","ритме.","DIARY. STUDY SPACE. Всё важное рядом.",5),
+("DIARY LIFE 2.04","Учёба в твоём","ритме.","DIARY LIFE. STUDY SPACE. Всё важное рядом.",5),
 ]
 def frame_at(ts,idx):
     dur=DURATION/len(SCENES); p=(ts-idx*dur)/dur
@@ -132,7 +132,7 @@ def frame_at(ts,idx):
     od=ImageDraw.Draw(out); rr(od,(0,H-4,W,H),0,(36,43,43,255)); rr(od,(0,H-4,int(W*ts/DURATION),H),0,(200,255,0,255))
     return out.convert("RGB")
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("--output",default="dist/DIARY-2.03-presentation.mp4"); args=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument("--output",default="dist/DIARY-2.04-presentation.mp4"); args=ap.parse_args()
     out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
     cmd=["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-an","-c:v","libx264","-preset","medium","-crf","20","-pix_fmt","yuv420p","-movflags","+faststart",str(out)]
     proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
