@@ -13,7 +13,7 @@ def font(size,bold=False):
 F12,F14,F16,F18,F22,F28,F42,F52=[font(s,b) for s,b in [(12,1),(14,0),(16,1),(18,1),(22,1),(28,1),(42,1),(52,1)]]
 def ease(v):
     v=max(0,min(1,v)); return 1-(1-v)**3
-def rr(d,box,r,fill,outline=None,width=1): d.rounded_rectangle(box,radius=r,fill=fill,outline=outline,width=width)
+def rr(d,box,r,fill,outline=None,width=1): d.rounded_rectangle(tuple(int(v) for v in box),radius=int(r),fill=fill,outline=outline,width=width)
 def txt(d,xy,s,f=F14,c=WHITE,anchor=None): d.text(xy,s,font=f,fill=c,anchor=anchor)
 def background():
     im=Image.new("RGB",(W,H)); p=im.load()
