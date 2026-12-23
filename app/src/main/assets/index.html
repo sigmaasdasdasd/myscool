@@ -1402,7 +1402,18 @@
     // Метро-таймлайн выбранного дня
     var dayLessons = lessons.filter(function(l){ return l.date === state.day; })
       .sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
-    var out = ticket + strip + renderHomeCommandCenter();
+    var out = ticket + strip;
+    var todayHwAll=(d.hw||[]).concat(state.extras.customHw||[]).filter(function(h){return String(h.date||'')===t;});
+    var todayHwOpen=todayHwAll.filter(function(h){return !state.done.has(h.id);}).length;
+    var todayTasks=plannerCollect().filter(function(x){return x.date===t&&x.kind==='task'&&!x.done;}).length;
+    var todayDone=todayHwAll.length-todayHwOpen;
+    var todayTotal=todayHwAll.length+todayTasks;
+    var todayPercent=todayTotal?Math.round((todayDone/Math.max(1,todayTotal))*100):100;
+    out+='<div class="card" style="background:linear-gradient(135deg,var(--card),var(--card2));border-color:var(--line);overflow:hidden"><div class="sec-head" style="margin-top:0"><span class="pill pill-lime">MY DAY · 2.0</span><span class="sec-sub">'+esc(fmtRuShort(t))+'</span></div>';
+    out+='<div style="font-size:23px;font-weight:900;letter-spacing:-.8px;margin:5px 0 3px">'+(todayPercent===100?'День под контролем':todayPercent>=50?'Хороший темп':'Начнём спокойно')+'</div><div class="hero-sub">Твои задания и личные дела на сегодня в одном месте.</div>';
+    out+='<div class="mini-stat-grid" style="margin-top:14px"><div class="mini-stat"><b class="mono">'+todayHwOpen+'</b><small>ДОМАШКА</small></div><div class="mini-stat"><b class="mono">'+todayTasks+'</b><small>ЛИЧНЫЕ ДЕЛА</small></div><div class="mini-stat"><b class="mono">'+dayLessons.length+'</b><small>УРОКИ</small></div></div>';
+    out+='<div class="workspace-bar"><i style="width:'+todayPercent+'%"></i></div><div class="workspace-actions" style="margin-top:12px"><button class="tiny-btn" data-act="quick-add">＋ Добавить</button><button class="tiny-btn" data-home-open="planner">План дня →</button><button class="tiny-btn" data-tab-short="hw">Домашка →</button></div></div>';
+    out+=renderHomeCommandCenter();
     var upcomingTests = lessons.filter(function(l){return l.date >= t && l.date <= addDays(t,14) && (l.is_control || /контрольн|к\s*[/\\.]\\s*р|самостоятельн|проверочн|тест|диктант|экзамен|зач[её]т/i.test(String(l.assessment||'')));}).sort(function(a,b){return String(a.date).localeCompare(String(b.date)) || String(a.time||'').localeCompare(String(b.time||''));});
     if(upcomingTests.length){
       out += '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Ближайшие контрольные</span><span class="sec-sub">'+upcomingTests.length+'</span></div>';
