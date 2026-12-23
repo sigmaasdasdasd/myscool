@@ -34,7 +34,7 @@ def book(d,x,y,s=.72):
     rr(d,(x,y,x+w,y+h),int(9*s),LIME,(226,255,145),2)
     d.rectangle((x+5,y+5,x+13,y+h-5),fill=(100,132,0))
     rr(d,(x+29*s,y+25*s,x+81*s,y+77*s),int(12*s),(178,227,0),(50,72,0),2)
-    txt(d,(x+w/2,y+100*s),"ДНЕВНИК",font(max(8,int(11*s)),1),(18,24,7),"mm")
+    txt(d,(x+w/2,y+100*s),"DIARY",font(max(8,int(11*s)),1),(18,24,7),"mm")
     txt(d,(x+w/2,y+117*s),"STUDY SPACE",font(max(5,int(6*s)),1),(43,55,18),"mm")
 def phone(d,scene,t):
     x=732+int(30*(1-ease(min(1,t/.65)))); y=42+int(math.sin(t*2.2)*3); w,h=438,628
@@ -44,7 +44,7 @@ def phone(d,scene,t):
     rr(d,(x+168,y+17,x+270,y+25),5,(65,70,73))
     sx,sy=x+27,y+44
     txt(d,(sx,sy),"09:41",F12,(231,234,225)); txt(d,(x+w-34,sy),"●  ▰",F12,(231,234,225),"ra")
-    txt(d,(sx,sy+32),"ДНЕВНИК",F18); txt(d,(sx,sy+55),"STUDY SPACE",font(8,1),MUTED)
+    txt(d,(sx,sy+32),"DIARY LIFE",font(14,1)); txt(d,(sx,sy+55),"YOUR STUDY SPACE",font(7,1),MUTED)
     rr(d,(x+w-88,sy+29,x+w-31,sy+72),14,(37,43,45),(66,73,72)); txt(d,(x+w-59,sy+50),"＋",F22,LIME,"mm")
     sy+=91
     if scene in (0,1):

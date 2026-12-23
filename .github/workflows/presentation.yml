@@ -22,11 +22,11 @@ jobs:
       - name: Install renderer dependency
         run: python -m pip install --disable-pip-version-check pillow
       - name: Render MP4 presentation
-        run: python tools/render_presentation.py --output dist/DIARY-2.03-presentation.mp4
+        run: python tools/render_presentation.py --output dist/DIARY-2.04-presentation.mp4
       - name: Upload video
         uses: actions/upload-artifact@v4
         with:
           name: diary-video-presentation
-          path: dist/DIARY-2.03-presentation.mp4
+          path: dist/DIARY-2.04-presentation.mp4
           if-no-files-found: error
           retention-days: 90
