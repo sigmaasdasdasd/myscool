@@ -1,6 +1,9 @@
 package ru.diary
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -142,6 +145,101 @@ object StudyAssistantApi {
             result.put(JSONObject().put("id", entry.key).put("displayName", entry.value))
         }
         return result.toString()
+    }
+
+    fun scanImage(context: Context, uri: Uri): String {
+        val apiKey = AssistantSecretStore.load(context)
+        if (apiKey.isBlank()) error("Сначала добавь Gemini API-ключ в Помощнике.")
+        val prefs = prefs(context)
+        val savedEndpoint = prefs.getString("assistant_endpoint", null).orEmpty().trim()
+        val savedModel = prefs.getString("assistant_model", null).orEmpty().trim()
+        val endpoint = if (savedEndpoint.isBlank() || savedEndpoint.contains("api.openai.com", ignoreCase = true)) {
+            DEFAULT_ENDPOINT
+        } else savedEndpoint.trimEnd('/')
+        val model = if (savedModel.isBlank() || savedModel == "gpt-4o-mini") DEFAULT_MODEL else savedModel
+        if (!endpoint.startsWith("https://", ignoreCase = true)) error("Некорректный адрес Gemini API.")
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsStream = context.contentResolver.openInputStream(uri)
+            ?: error("Не удалось открыть изображение.")
+        boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Файл не похож на изображение.")
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 1800) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+        val bitmap = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: error("Не удалось прочитать изображение.")
+        val imageBytes = try {
+            val output = java.io.ByteArrayOutputStream()
+            if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 84, output)) {
+                error("Не удалось подготовить изображение.")
+            }
+            output.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+        if (imageBytes.size > 6 * 1024 * 1024) error("Изображение слишком большое. Выбери более компактное фото.")
+        val imageBase64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+        val encodedModel = java.net.URLEncoder.encode(model, "UTF-8")
+        val url = URL("$endpoint/models/$encodedModel:generateContent")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            doOutput = true
+            setRequestProperty("x-goog-api-key", apiKey)
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val parts = JSONArray()
+                .put(JSONObject().put(
+                    "text",
+                    "Распознай задание на фотографии. Перепиши весь видимый текст на русском языке без решения. " +
+                        "Сохраняй номера, списки, математические знаки, дроби и формулы в удобной текстовой записи. " +
+                        "Не додумывай нечитаемые фрагменты: помечай их как [неразборчиво]. Верни только распознанный текст."
+                ))
+                .put(JSONObject().put(
+                    "inlineData",
+                    JSONObject().put("mimeType", "image/jpeg").put("data", imageBase64)
+                ))
+            val body = JSONObject()
+                .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+                .put("generationConfig", JSONObject().put("temperature", 0.1).put("maxOutputTokens", 1_600))
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (code !in 200..299) {
+                val message = json?.optJSONObject("error")?.optString("message").orEmpty()
+                val detail = if (message.isNotBlank()) " ($message)" else ""
+                error(when (code) {
+                    400 -> "Выбранная модель Gemini может не поддерживать изображения. Выбери мультимодальную модель.$detail"
+                    401 -> "Gemini не принял API-ключ. Проверь его в настройках.$detail"
+                    403 -> "Google запретил доступ к этой модели для твоего ключа.$detail"
+                    404 -> "Модель не найдена. Выбери другую модель в Помощнике.$detail"
+                    429 -> "Лимит Gemini исчерпан. Попробуй позже.$detail"
+                    else -> "Ошибка распознавания Gemini HTTP $code$detail"
+                })
+            }
+            val responseParts = json?.optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+            val result = buildString {
+                for (i in 0 until responseParts.length()) {
+                    val chunk = responseParts.optJSONObject(i)?.optString("text").orEmpty()
+                    if (chunk.isNotBlank()) {
+                        if (isNotEmpty()) append("\n")
+                        append(chunk)
+                    }
+                }
+            }.trim()
+            if (result.isBlank()) error("Gemini не смог прочитать текст на фотографии.")
+            return result
+        } finally {
+            connection.disconnect()
+        }
     }
 
     fun ask(context: Context, historyJson: String): String {

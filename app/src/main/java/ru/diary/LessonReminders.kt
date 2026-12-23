@@ -21,12 +21,15 @@ object DiaryReminders {
     private const val ACTION_PREFIX = "ru.diary.LESSON_REMINDER."
     private const val ACTION_CONTROL_CHECK = "ru.diary.CONTROL_CHECK_1400"
     private const val CONTROL_REQUEST_ID = 14000
+    private const val SMART_ALARM_REQUEST_ID = 14600
+    private const val SMART_ALARM_ACTION = "ru.diary.SMART_FIRST_LESSON"
     private const val LESSON_CHANNEL = "lesson_reminders"
     private const val CONTROL_CHANNEL = "control_work_reminders"
 
     fun schedule(context: Context) {
         val ctx = context.applicationContext
         scheduleControlCheck(ctx)
+        scheduleSmartAlarm(ctx)
 
         val prefs = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
         val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -93,6 +96,50 @@ object DiaryReminders {
             }
         }
         prefs.edit().putString("reminder_alarm_ids", ids.toString()).apply()
+    }
+
+    fun scheduleSmartAlarm(context: Context) {
+        val ctx = context.applicationContext
+        val prefs = ctx.getSharedPreferences("d", Context.MODE_PRIVATE)
+        val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(ctx, LessonReminderReceiver::class.java).setAction(SMART_ALARM_ACTION)
+        val pending = PendingIntent.getBroadcast(
+            ctx, SMART_ALARM_REQUEST_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarm.cancel(pending)
+        if (!prefs.getBoolean("smart_alarm_enabled", false)) {
+            pending.cancel()
+            return
+        }
+        val minutes = prefs.getInt("smart_alarm_minutes", 30).coerceIn(15, 120)
+        val lessons = readData(ctx).optJSONArray("lessons") ?: JSONArray()
+        val parser = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }
+        val now = System.currentTimeMillis()
+        val next = (0 until lessons.length()).mapNotNull { i ->
+            val lesson = lessons.optJSONObject(i) ?: return@mapNotNull null
+            val date = lesson.optString("date")
+            val time = lesson.optString("time")
+            if (date.length != 10 || time.length < 5) return@mapNotNull null
+            val start = runCatching { parser.parse(date + " " + time.take(5))?.time ?: 0L }.getOrDefault(0L)
+            val notifyAt = start - minutes * 60_000L
+            if (start <= now || notifyAt <= now + 2_000L) return@mapNotNull null
+            Triple(notifyAt, lesson, start)
+        }.minByOrNull { it.first } ?: return
+
+        val launch = Intent(ctx, LessonReminderReceiver::class.java).apply {
+            action = SMART_ALARM_ACTION
+            putExtra("smartAlarm", true)
+            putExtra("subject", next.second.optString("subject").ifBlank { "Первый урок" })
+            putExtra("time", next.second.optString("time").take(5))
+            putExtra("date", next.second.optString("date"))
+            putExtra("minutes", minutes)
+        }
+        val scheduled = PendingIntent.getBroadcast(
+            ctx, SMART_ALARM_REQUEST_ID, launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching { alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.first, scheduled) }
     }
 
     fun scheduleControlCheck(context: Context) {
@@ -232,15 +279,21 @@ object DiaryReminders {
         val time = intent.getStringExtra("time").orEmpty()
         val room = intent.getStringExtra("room").orEmpty()
         val minutes = intent.getIntExtra("minutes", 10)
-        val details = "Начало в " + time.ifBlank { "скоро" } +
-            if (room.isNotBlank()) " · кабинет " + room else ""
+        val smart = intent.getBooleanExtra("smartAlarm", false)
+        val details = if (smart) {
+            "Первый урок в ${time.ifBlank { "скоро" }}. Проверь портфель, заряд и дорогу."
+        } else {
+            "Начало в " + time.ifBlank { "скоро" } +
+                if (room.isNotBlank()) " · кабинет " + room else ""
+        }
         showNotification(
             context,
-            "Через " + minutes + " мин: " + subject,
+            if (smart) "Пора собираться: ${subject}" else "Через " + minutes + " мин: " + subject,
             details,
             LESSON_CHANNEL,
-            (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+            if (smart) SMART_ALARM_REQUEST_ID else (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
         )
+        if (smart) scheduleSmartAlarm(context)
     }
 
     private fun showNotification(

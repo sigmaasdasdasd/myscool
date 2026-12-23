@@ -434,6 +434,18 @@
     aiModelsError: '',
     aiBusy: false,
     aiError: '',
+    examGenerating:false,
+    examError:'',
+    examSubject:'',
+    examQuestions:[],
+    examIndex:0,
+    examSelected:null,
+    examFeedback:false,
+    examAnswers:[],
+    scanText:'',
+    gpaTarget:4.5,
+    gpaFutureCount:3,
+
     focusRemaining: 25*60,
     focusRunning: false,
     focusTimer: null,
@@ -609,11 +621,42 @@
     App.askAssistant(JSON.stringify(state.aiMessages));
   }
   window.onAssistantResponse=function(answer,isError){
+    if(state.examGenerating){
+      state.examGenerating=false;
+      if(isError){state.examError=String(answer||'Ошибка API');}
+      else{
+        try{
+          var raw=String(answer||'').replace(/^\x60{3}(?:json)?/i,'').replace(/\x60{3}$/,'').trim();
+          var match=raw.match(/\{[\s\S]*\}/);
+          if(!match)throw new Error('Gemini не вернул JSON с вопросами');
+          var parsed=JSON.parse(match[0]),list=parsed.questions||parsed.items||[];
+          state.examQuestions=list.filter(function(q){return q&&q.question&&Array.isArray(q.options)&&q.options.length>=2;}).slice(0,10).map(function(q){
+            return {question:String(q.question),options:q.options.map(String).slice(0,5),answer:Math.max(0,Math.min(q.options.length-1,Number(q.answerIndex!=null?q.answerIndex:q.answer)||0)),explanation:String(q.explanation||'')};
+          });
+          if(!state.examQuestions.length)throw new Error('В ответе нет вопросов. Попробуй ещё раз.');
+          state.examIndex=0;state.examSelected=null;state.examFeedback=false;state.examAnswers=[];state.examError='';
+        }catch(err){state.examError=String(err.message||'Не удалось разобрать тест');state.examQuestions=[];}
+      }
+      if(state.tab==='more'&&state.morePage==='exam')render();
+      if(state.examError)toast(state.examError);
+      return;
+    }
     state.aiBusy=false;
     if(isError)state.aiError=String(answer||'Ошибка API');
     else state.aiMessages.push({role:'assistant',content:String(answer||'')});
     if(state.tab==='more'&&state.morePage==='ai')render();
     if(isError)toast(state.aiError);
+  };
+  window.onScannedText=function(value,isError){
+    if(isError){toast(String(value||'Не удалось распознать текст'));return;}
+    state.scanText=String(value||'');
+    if(!state.scanText.trim())toast('Текст на изображении не найден');
+    else toast('Текст распознан. Проверь его перед сохранением.');
+    if(state.tab==='more'&&state.morePage==='scanner')render();
+  };
+  window.onBackupResult=function(ok,message){
+    toast(String(message|| (ok?'Готово':'Ошибка')));
+    if(state.tab==='more'&&state.morePage==='privacy')render();
   };
   function focusClock(){ return pad(Math.floor(state.focusRemaining/60))+':'+pad(state.focusRemaining%60); }
   function startFocus(){
@@ -1303,13 +1346,178 @@
       +'</div>';
   }
 
+
+  function bridgeArray(method){
+    try{return hasBridge&&typeof App[method]==='function'?JSON.parse(App[method()]||'[]'):[];}
+    catch(e){return [];}
+  }
+  function renderEvents(){
+    var events=bridgeArray('studyEvents');
+    var unread=events.filter(function(x){return !x.seen;}).length;
+    var lessons=(state.data.lessons||[]).filter(function(l){return l.date>=todayIso();}).sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time);});
+    var upcoming=lessons.filter(function(l){return l.assessment||l.is_control;}).slice(0,4);
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">LIVE ACTIVITY</span><h1 class="hero-subject" style="font-size:25px">Центр событий</h1><div class="hero-sub">Новые оценки, изменения расписания и домашние задания после синхронизации.</div></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Лента изменений</span><span class="sec-sub">'+unread+' новых</span></div>';
+    if(!events.length)out+='<div class="empty"><b>Пока тихо</b>После следующей синхронизации здесь появятся изменения в оценках, расписании и ДЗ.</div>';
+    events.forEach(function(x){
+      var icon=x.kind==='grade'?'▲':x.kind==='homework'?'✓':'▦';
+      out+='<div class="setting-row" style="align-items:flex-start;border-bottom:1px solid var(--line);padding:11px 0"><div style="font-size:21px;width:28px;color:var(--accent)">'+icon+'</div><div style="flex:1"><b>'+esc(x.title)+'</b><small>'+esc(x.message||'')+'</small><small>'+esc(x.date||'')+' · '+esc(new Date(x.createdAt||Date.now()).toLocaleString('ru-RU'))+'</small></div>'+(x.seen?'':'<span class="badge">NEW</span>')+'</div>';
+    });
+    if(events.length)out+='<div class="btn-row"><button class="btn btn-ghost" data-act="mark-events">Отметить прочитанным</button><button class="btn btn-ghost" data-act="clear-events">Очистить ленту</button></div>';
+    out+='</div><div class="card"><div class="sec-title">Ближайшие контрольные</div>';
+    if(!upcoming.length)out+='<div class="hero-sub">В текущем расписании контрольные не найдены.</div>';
+    upcoming.forEach(function(l){out+='<div class="setting-row"><div><b>'+esc(l.subject)+'</b><small>'+esc(l.assessment||'Контрольная')+' · '+esc(l.date)+' '+esc(l.time||'')+'</small></div><span class="badge">Впереди</span></div>';});
+    return out+'</div>';
+  }
+
+  function renderGradeCalc(){
+    var marks=state.data.marks||[],sum=0,weight=0,count=0;
+    marks.forEach(function(m){if(m.is_point)return;var v=Number(m.value),w=Math.max(1,Number(m.weight)||1);if(v>=1&&v<=5){sum+=v*w;weight+=w;count++;}});
+    var current=weight?sum/weight:0,target=Number(state.gpaTarget)||4.5,n=Math.max(1,Number(state.gpaFutureCount)||1);
+    var need=(target*(weight+n)-sum)/n,possible=need<=5,already=weight>0&&current>=target;
+    var subjectStats=calcStats(marks).subjects||[];
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">GRADE LAB</span><h1 class="hero-subject" style="font-size:25px">Калькулятор оценок</h1><div class="hero-sub">Моделируй будущие оценки и смотри, какой средний балл получится.</div></div></div>';
+    out+='<div class="card"><div class="stat-grid"><div class="stat"><div class="stat-num mono">'+(weight?current.toFixed(2):'—')+'</div><div class="stat-lbl">СЕЙЧАС</div></div><div class="stat"><div class="stat-num mono">'+count+'</div><div class="stat-lbl">ОЦЕНОК</div></div><div class="stat"><div class="stat-num mono">'+weight+'</div><div class="stat-lbl">ВЕС</div></div></div>';
+    out+='<div class="setting-row"><div><b>Желаемый средний балл</b><small>Цель от 2.0 до 5.0</small></div><input class="field" id="gradeTarget" type="number" min="2" max="5" step="0.1" value="'+target.toFixed(1)+'" style="width:95px"></div>';
+    out+='<div class="setting-row"><div><b>Сколько оценок впереди</b><small>Предполагаем одинаковый вес</small></div><input class="field" id="gradeCount" type="number" min="1" max="30" value="'+n+'" style="width:95px"></div>';
+    out+='<button class="btn btn-primary" data-act="calc-grade">Пересчитать</button><div class="diag-box" style="margin-top:12px">'+(!weight?'Сначала добавь оценки через синхронизацию.':already?'Цель уже достигнута по текущему среднему.':possible?'Чтобы выйти на '+target.toFixed(1)+', средняя оценка за следующие '+n+' работ должна быть не ниже <b>'+need.toFixed(2)+'</b>.':'Цель '+target.toFixed(1)+' недостижима за '+n+' оценок: даже одни пятёрки не дадут нужный средний балл.')+'</div></div>';
+    out+='<div class="card"><div class="sec-title">Средний балл по предметам</div>';
+    if(!subjectStats.length)out+='<div class="hero-sub">Нет оценок для анализа.</div>';
+    subjectStats.sort(function(a,b){return a.gpa-b.gpa;}).forEach(function(x){out+='<div class="setting-row"><div><b>'+esc(x.subject)+'</b><small>'+x.marks.length+' оценок</small></div><span class="mono" style="font-size:19px;font-weight:900;color:'+(x.gpa>=4?'var(--accent)':x.gpa<3?'var(--coral)':'var(--amber)')+'">'+x.gpa.toFixed(2)+'</span></div>';});
+    return out+'</div>';
+  }
+
+  function examSubjects(){
+    var set=new Set((state.data.lessons||[]).map(function(x){return x.subject;}).filter(Boolean));
+    (state.data.marks||[]).forEach(function(x){if(x.subject)set.add(x.subject);});
+    return Array.from(set).sort();
+  }
+  function generateExam(){
+    var field=document.getElementById('examSubject'),difficulty=document.getElementById('examDifficulty');
+    var subject=(field&&field.value||state.examSubject||'Общие школьные знания').trim(),level=(difficulty&&difficulty.value)||'средний';
+    if(!hasBridge||typeof App.askAssistant!=='function'){toast('AI-экзаменатор работает в Android-приложении');return;}
+    if(!assistantConfig().hasKey){toast('Сначала добавь Gemini API-ключ в Помощнике');return;}
+    state.examSubject=subject;state.examGenerating=true;state.examError='';state.examQuestions=[];state.examAnswers=[];state.examIndex=0;
+    render();
+    var prompt='Создай школьный тест по предмету: '+subject+'. Уровень: '+level+'. Нужно ровно 5 вопросов с 4 вариантами ответа. Верни только валидный JSON без Markdown и пояснений, строго в формате {"questions":[{"question":"...","options":["...","...","...","..."],"answerIndex":0,"explanation":"..."}]}. answerIndex — индекс правильного варианта с нуля. Вопросы должны проверять понимание, а не быть двусмысленными.';
+    App.askAssistant(JSON.stringify([{role:'user',content:prompt}]));
+  }
+  function checkExamAnswer(){
+    var q=state.examQuestions[state.examIndex];if(!q||state.examSelected==null||state.examFeedback)return;
+    state.examAnswers.push({selected:state.examSelected,correct:state.examSelected===q.answer});
+    state.examFeedback=true;render();
+  }
+  function nextExamQuestion(){state.examIndex++;state.examSelected=null;state.examFeedback=false;render();}
+  function renderExam(){
+    var subjects=examSubjects(),out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">GEMINI EXAM MODE</span><h1 class="hero-subject" style="font-size:25px">AI-экзаменатор</h1><div class="hero-sub">Пять вопросов, проверка ответов и объяснение ошибок.</div></div></div>';
+    if(!state.examQuestions.length){
+      out+='<div class="card"><div class="sec-title">Настройки теста</div><input class="field full" id="examSubject" list="examSubjectsList" placeholder="Предмет или тема" value="'+esc(state.examSubject||'')+'"><datalist id="examSubjectsList">'+subjects.map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>';
+      out+='<div class="setting-row"><b>Сложность</b><select class="field" id="examDifficulty"><option value="лёгкий">Лёгкая</option><option value="средний" selected>Средняя</option><option value="сложный">Сложная</option></select></div>';
+      out+='<button class="btn btn-primary" data-act="exam-generate" '+(state.examGenerating?'disabled':'')+'>'+(state.examGenerating?'Составляю тест…':'Сгенерировать тест')+'</button>';
+      if(state.examError)out+='<div class="diag-box" style="color:var(--coral)">'+esc(state.examError)+'</div>';
+      out+='<div class="diag-box">Нужен настроенный Gemini API. Сгенерированные вопросы проверяй по учебнику, особенно если это точные даты или формулы.</div></div>';
+      return out;
+    }
+    if(state.examIndex>=state.examQuestions.length){
+      var score=state.examAnswers.filter(function(x){return x.correct;}).length;
+      out+='<div class="card"><div class="stat-num mono" style="font-size:46px">'+score+'/'+state.examQuestions.length+'</div><b>Тест завершён</b><div class="hero-sub">Правильных ответов: '+Math.round(score/state.examQuestions.length*100)+'% · '+esc(state.examSubject)+'</div><button class="btn btn-primary" data-act="exam-reset">Новый тест</button></div>';
+      return out;
+    }
+    var q=state.examQuestions[state.examIndex];
+    out+='<div class="card"><div class="sec-head"><span class="sec-title">'+esc(state.examSubject)+'</span><span class="sec-sub">Вопрос '+(state.examIndex+1)+' из '+state.examQuestions.length+'</span></div>';
+    out+='<div class="progress-track"><div class="progress-fill" style="width:'+(state.examIndex/state.examQuestions.length*100)+'%"></div></div><h2 style="font-size:19px;line-height:1.35;margin:18px 0">'+esc(q.question)+'</h2>';
+    q.options.forEach(function(option,i){
+      var selected=state.examSelected===i,correct=state.examFeedback&&i===q.answer,wrong=state.examFeedback&&selected&&!correct;
+      out+='<div class="card" style="padding:12px;margin-bottom:8px;border-color:'+(correct?'var(--accent)':wrong?'var(--coral)':selected?'var(--blue)':'var(--line)')+';background:'+(selected?'var(--card2)':'var(--card)')+'" data-exam-answer="'+i+'"><b>'+String.fromCharCode(65+i)+'.</b> '+esc(option)+(correct?' ✓':wrong?' ✕':'')+'</div>';
+    });
+    if(state.examFeedback)out+='<div class="diag-box">'+(state.examAnswers[state.examAnswers.length-1].correct?'Верно! ':'Не совсем. ')+esc(q.explanation||'Посмотри правильный вариант выше.')+'</div>';
+    out+='<div class="btn-row">'+(state.examFeedback?'<button class="btn btn-primary" data-act="exam-next">Следующий вопрос</button>':'<button class="btn btn-primary" data-act="exam-check" '+(state.examSelected==null?'disabled':'')+'>Проверить ответ</button>')+'<button class="btn btn-ghost" data-act="exam-reset">Завершить</button></div></div>';
+    return out;
+  }
+
+  function renderAnalytics(){
+    var lessons=state.data.lessons||[],hw=(state.data.hw||[]).concat(state.extras.customHw||[]),days=[],max=1;
+    for(var i=0;i<7;i++){var date=addDays(todayIso(),i),ls=lessons.filter(function(x){return x.date===date;}).length,hs=hw.filter(function(x){return x.date===date&&!state.done.has(x.id);}).length,score=ls*2+hs;max=Math.max(max,score);days.push({date:date,lessons:ls,hw:hs,score:score});}
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">LOAD RADAR</span><h1 class="hero-subject" style="font-size:25px">Радар нагрузки</h1><div class="hero-sub">Сравнительная оценка ближайших семи дней: уроки учитываются как 2 балла, задания как 1.</div></div></div><div class="card"><div class="sec-title">Следующие 7 дней</div>';
+    days.forEach(function(d){var pct=d.score/max*100;out+='<div style="margin:13px 0"><div class="setting-row" style="border:0;padding:0"><b>'+esc(fmtRuShort(d.date))+'</b><small>'+d.lessons+' уроков · '+d.hw+' ДЗ</small></div><div class="progress-track"><div class="progress-fill" style="width:'+pct+'%;background:'+(pct>70?'var(--coral)':'var(--accent)')+'"></div></div><small style="color:var(--muted)">'+(d.score===0?'Свободный день':d.score>=7?'Высокая нагрузка':d.score>=4?'Средняя нагрузка':'Лёгкий день')+'</small></div>';});
+    out+='<div class="diag-box">Это относительный индикатор по загруженным данным, не прогноз сложности заданий.</div></div>';
+    return out;
+  }
+
+  function renderWrapped(){
+    var month=todayIso().slice(0,7),marks=(state.data.marks||[]).filter(function(m){return String(m.date||'').slice(0,7)===month&&!m.is_point;}),sum=0,w=0,fives=0;
+    marks.forEach(function(m){var v=Number(m.value),wt=Math.max(1,Number(m.weight)||1);if(v>=1&&v<=5){sum+=v*wt;w+=wt;if(v===5)fives++;}});
+    var hw=(state.data.hw||[]).concat(state.extras.customHw||[]).filter(function(h){return String(h.date||'').slice(0,7)===month;}),completed=hw.filter(function(h){return state.done.has(h.id);}).length;
+    var holiday=state.extras.holidayDate||'',days=holiday?Math.ceil((new Date(holiday+'T00:00:00')-new Date(todayIso()+'T00:00:00'))/86400000):null,events=bridgeArray('studyEvents');
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">YOUR STUDY WRAPPED</span><h1 class="hero-subject" style="font-size:25px">Твой учебный Wrapped</h1><div class="hero-sub">Итоги месяца по данным, сохранённым в дневнике.</div></div></div><div class="card">';
+    out+='<div class="stat-grid"><div class="stat"><div class="stat-num mono">'+(w?(sum/w).toFixed(2):'—')+'</div><div class="stat-lbl">СРЕДНИЙ БАЛЛ</div></div><div class="stat"><div class="stat-num mono">'+marks.length+'</div><div class="stat-lbl">ОЦЕНОК</div></div><div class="stat"><div class="stat-num mono">'+fives+'</div><div class="stat-lbl">ПЯТЁРОК</div></div></div><div class="stat-grid"><div class="stat"><div class="stat-num mono">'+completed+'/'+hw.length+'</div><div class="stat-lbl">ДЗ ВЫПОЛНЕНО*</div></div><div class="stat"><div class="stat-num mono">'+(state.extras.focusSessions||0)+'</div><div class="stat-lbl">ФОКУС-СЕССИЙ</div></div><div class="stat"><div class="stat-num mono">'+events.length+'</div><div class="stat-lbl">СОБЫТИЙ</div></div></div></div>';
+    out+='<div class="diag-box">*Выполненные задания считаются по тем заданиям, которые сейчас загружены или добавлены вручную. История прошлых месяцев не восстанавливается задним числом.</div>';
+    out+='<div class="card"><div class="sec-title">До каникул</div><div class="hero-sub">Укажи дату начала каникул для обратного отсчёта.</div><input class="field full" type="date" id="holidayDate" value="'+esc(holiday)+'"><div class="setting-row"><b>Осталось</b><span class="mono" style="font-size:23px;font-weight:900">'+(days==null?'—':days>=0?days+' дн.':'дата прошла')+'</span></div><button class="btn btn-primary" data-act="save-holiday">Сохранить дату</button></div>';
+    return out;
+  }
+
+  function renderKnowledge(){
+    var lessons=state.data.lessons||[],marks=state.data.marks||[],groups={};
+    lessons.forEach(function(l){if(!l.topic)return;var key=l.subject||'Предмет';if(!groups[key])groups[key]={topics:{},count:0};groups[key].topics[l.topic]=true;groups[key].count++;});
+    var subjects=Object.keys(groups),out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">KNOWLEDGE MAP</span><h1 class="hero-subject" style="font-size:25px">Карта знаний</h1><div class="hero-sub">Темы из расписания группируются по предметам. Оценки дают ориентир, а не точную диагностику знаний.</div></div></div>';
+    if(!subjects.length)return out+'<div class="card empty"><b>Пока нет тем уроков</b>После синхронизации расписания темы появятся здесь.</div>';
+    subjects.forEach(function(subject){
+      var nums=marks.filter(function(m){return m.subject===subject&&!m.is_point;}).map(function(m){return Number(m.value);}).filter(function(v){return v>=1&&v<=5;});
+      var avg=nums.length?nums.reduce(function(a,b){return a+b;},0)/nums.length:0,status=!nums.length?'Нет оценок':avg>=4.5?'Хорошие оценки':avg<3.5?'Стоит повторить':'Нужно закрепить',topics=Object.keys(groups[subject].topics);
+      out+='<div class="card"><div class="setting-row"><div><b>'+esc(subject)+'</b><small>'+topics.length+' тем · '+status+'</small></div><span class="mono" style="font-size:21px;font-weight:900">'+(avg?avg.toFixed(2):'—')+'</span></div>';
+      topics.forEach(function(topic,i){out+='<div class="setting-row"><div><b>'+esc(topic)+'</b><small>Тема '+(i+1)+'</small></div><span class="badge">'+(avg>=4.5?'Закрепить':'Повторить')+'</span></div>';});
+      out+='</div>';
+    });
+    return out;
+  }
+
+  function renderArchive(){
+    var archive=bridgeArray('studyArchive'),out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">YEAR ARCHIVE</span><h1 class="hero-subject" style="font-size:25px">Архив учебного года</h1><div class="hero-sub">Помесячные снимки сохраняются при успешной синхронизации. Архив начнёт накапливаться с версии 1.8.</div></div></div>';
+    if(!archive.length)return out+'<div class="card empty"><b>Архив пока пуст</b>После первой синхронизации появится первый месячный снимок.</div>';
+    archive.slice().reverse().forEach(function(item){
+      var grades=item.grades||{},counts=[2,3,4,5].map(function(v){return v+': '+(grades[String(v)]||0);}).join(' · ');
+      out+='<div class="card"><div class="sec-head" style="margin-top:0"><b>'+esc(item.month||'Месяц')+'</b><span class="sec-sub">'+(item.gradeCount||0)+' оценок</span></div><div class="hero-sub">'+counts+'</div><div class="setting-row"><b>Домашних заданий в доступной выборке</b><span class="mono">'+(item.homeworkCount||0)+'</span></div>';
+      (item.subjects||[]).forEach(function(x){out+='<div class="setting-row"><span>'+esc(x.name)+'</span><b class="mono">'+Number(x.average||0).toFixed(2)+'</b></div>';});
+      out+='</div>';
+    });
+    return out;
+  }
+
+  function renderScanner(){
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">HOMEWORK SCANNER</span><h1 class="hero-subject" style="font-size:25px">Сканер заданий</h1><div class="hero-sub">Выбери фотографию или скриншот. Фото отправляется выбранной мультимодальной модели Gemini для распознавания текста. Нужен API-ключ и модель с поддержкой изображений.</div></div></div>';
+    out+='<div class="card"><button class="btn btn-primary" data-act="scan-image">▧ Выбрать фото задания</button><div class="diag-box">Проверь распознанный текст: формулы и рукописный текст могут распознаться неточно.</div>';
+    out+='<input class="field full" id="scanSubject" placeholder="Предмет, например Алгебра"><input class="field full" style="margin-top:8px" type="date" id="scanDate" value="'+todayIso()+'"><textarea class="field full" id="scanText" rows="8" style="margin-top:8px" placeholder="Здесь появится распознанный текст...">'+esc(state.scanText)+'</textarea>';
+    out+='<div class="btn-row"><button class="btn btn-primary" data-act="save-scanned-homework">Добавить в ДЗ</button><button class="btn btn-ghost" data-act="ask-scanned-ai">Объяснить через Gemini</button></div></div>';
+    return out;
+  }
+
+  function renderPrivacy(){
+    var security={enabled:false,available:false};
+    try{security=hasBridge?JSON.parse(App.securityStatus()):security;}catch(e){}
+    var alarmEnabled=!!state.extras.smartAlarm,alarmMinutes=Number(state.extras.smartAlarmMinutes)||30;
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">PRIVACY & BACKUP</span><h1 class="hero-subject" style="font-size:25px">Безопасность и копии</h1><div class="hero-sub">Биометрия, переносимые зашифрованные копии и напоминание перед первым уроком.</div></div></div>';
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Биометрическая блокировка</span><span class="sec-sub">'+(security.available?'Доступна':'Не настроена')+'</span></div><div class="hero-sub">Использует системный отпечаток или PIN-код экрана Android. Срабатывает при возвращении в приложение.</div><div class="setting-row"><div><b>Блокировать Дневник</b><small>Сейчас: '+(security.enabled?'включено':'выключено')+'</small></div><button class="btn '+(security.enabled?'btn-primary':'btn-ghost')+'" data-act="toggle-app-lock">'+(security.enabled?'Выключить':'Включить')+'</button></div><div class="diag-box">Сначала настрой безопасную блокировку экрана Android. Без неё системную защиту включить нельзя.</div></div>';
+    out+='<div class="card"><div class="sec-title">Зашифрованная резервная копия</div><div class="hero-sub">Сохраняет оценки, расписание, свои задания, оформление, события и архив. Не включает сессию Госуслуг и Gemini API-ключ.</div><input class="field full" id="backupPassword" type="password" autocomplete="new-password" placeholder="Пароль для копии (минимум 8 символов)"><div class="btn-row"><button class="btn btn-primary" data-act="backup-export">Создать копию</button><button class="btn btn-ghost" data-act="backup-import">Восстановить</button></div><div class="diag-box">Запомни пароль отдельно. Без него расшифровать файл не получится.</div></div>';
+    out+='<div class="card"><div class="sec-title">Умное напоминание о первом уроке</div><div class="hero-sub">Присылает уведомление за выбранное время до самого раннего следующего урока.</div><div class="setting-row"><b>Включить напоминание</b><input type="checkbox" id="smartAlarmEnabled" '+(alarmEnabled?'checked':'')+'></div><div class="setting-row"><b>За сколько минут</b><select class="field" id="smartAlarmMinutes"><option value="15" '+(alarmMinutes===15?'selected':'')+'>15 минут</option><option value="30" '+(alarmMinutes===30?'selected':'')+'>30 минут</option><option value="45" '+(alarmMinutes===45?'selected':'')+'>45 минут</option><option value="60" '+(alarmMinutes===60?'selected':'')+'>1 час</option><option value="90" '+(alarmMinutes===90?'selected':'')+'>1,5 часа</option><option value="120" '+(alarmMinutes===120?'selected':'')+'>2 часа</option></select></div><button class="btn btn-primary" data-act="save-smart-alarm">Сохранить напоминание</button></div>';
+    return out;
+  }
+
   function renderMore(){
     var d=state.data, hasTok=hasBridge?App.hasToken():false;
     var upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
     var diag={baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
     if(hasBridge){try{diag=JSON.parse(App.diagnostics());}catch(e){}}
-    var pages=[['main','Настройки'],['design','Дизайн'],['calendar','Календарь'],['achievements','Награды'],['ai','Помощник']];
+    var pages=[['main','Настройки'],['events','События'],['gradesCalc','Оценки+'],['exam','AI-тест'],['analytics','Нагрузка'],['wrapped','Wrapped'],['knowledge','Знания'],['archive','Архив'],['scanner','Сканер'],['privacy','Защита'],['design','Дизайн'],['calendar','Календарь'],['achievements','Награды'],['ai','Помощник']];
     var nav='<div class="chips-row">'+pages.map(function(p){return '<div class="chip'+(state.morePage===p[0]?' active':'')+'" data-morepage="'+p[0]+'">'+p[1]+'</div>';}).join('')+'</div>';
+    if(state.morePage==='events') return nav+renderEvents();
+    if(state.morePage==='gradesCalc') return nav+renderGradeCalc();
+    if(state.morePage==='exam') return nav+renderExam();
+    if(state.morePage==='analytics') return nav+renderAnalytics();
+    if(state.morePage==='wrapped') return nav+renderWrapped();
+    if(state.morePage==='knowledge') return nav+renderKnowledge();
+    if(state.morePage==='archive') return nav+renderArchive();
+    if(state.morePage==='scanner') return nav+renderScanner();
+    if(state.morePage==='privacy') return nav+renderPrivacy();
     if(state.morePage==='calendar') return nav+renderCalendar();
     if(state.morePage==='achievements') return nav+renderAchievements();
     if(state.morePage==='ai') return nav+renderAI();
@@ -1411,6 +1619,10 @@
     renderSim();
   };
 
+  window.openTabFromWidget=function(tab){state.tab=tab==='hw'?'hw':'today';render();};
+  window.openMoreFromWidget=function(page){state.tab='more';state.morePage=page;render();};
+  window.startFocusFromWidget=function(){state.tab='more';state.morePage='ai';render();startFocus();};
+
   window.setSyncing = function(on){
     document.getElementById('syncIcon').classList.toggle('spin', !!on);
   };
@@ -1470,6 +1682,8 @@
     if(widgetStyle){state.appearance.widgetStyle=widgetStyle.getAttribute('data-widget-style');saveAppearance();return;}
     var widgetKind=e.target.closest('[data-widget-kind]');
     if(widgetKind){if(hasBridge&&typeof App.pinWidget==='function')App.pinWidget(widgetKind.getAttribute('data-widget-kind'));else toast('Добавление виджетов доступно в Android-приложении');return;}
+    var examAnswer=e.target.closest('[data-exam-answer]');
+    if(examAnswer&&!state.examFeedback){state.examSelected=Number(examAnswer.getAttribute('data-exam-answer'));render();return;}
     var delEvent=e.target.closest('[data-deleteevent]');
     if(delEvent){var eventId=delEvent.getAttribute('data-deleteevent');state.extras.events=state.extras.events.filter(function(x){return x.id!==eventId;});saveExtras();render();return;}
     var delHw=e.target.closest('[data-deletehw]');
@@ -1526,6 +1740,21 @@
       else if (a === 'remind-on') setReminders(true);
       else if (a === 'remind-off') setReminders(false);
       else if (a === 'toggle-control-alerts') setControlAlerts(!controlAlertsEnabled() || !notificationPermissionGranted());
+      else if (a === 'mark-events') {if(hasBridge)App.markStudyEventsSeen();render();}
+      else if (a === 'clear-events') {if(hasBridge)App.clearStudyEvents();render();toast('Лента очищена');}
+      else if (a === 'calc-grade') {state.gpaTarget=Math.max(2,Math.min(5,Number((document.getElementById('gradeTarget')||{}).value)||4.5));state.gpaFutureCount=Math.max(1,Math.min(30,Number((document.getElementById('gradeCount')||{}).value)||1));render();}
+      else if (a === 'exam-generate') generateExam();
+      else if (a === 'exam-check') checkExamAnswer();
+      else if (a === 'exam-next') nextExamQuestion();
+      else if (a === 'exam-reset') {state.examQuestions=[];state.examAnswers=[];state.examIndex=0;state.examSelected=null;state.examFeedback=false;state.examError='';render();}
+      else if (a === 'save-holiday') {state.extras.holidayDate=(document.getElementById('holidayDate')||{}).value||'';saveExtras();render();toast('Дата каникул сохранена');}
+      else if (a === 'scan-image') {if(hasBridge&&typeof App.scanHomeworkImage==='function')App.scanHomeworkImage();else toast('Сканер доступен в Android-приложении');}
+      else if (a === 'save-scanned-homework') {var st=(document.getElementById('scanText')||{}).value||'',ss=(document.getElementById('scanSubject')||{}).value||'',sd=(document.getElementById('scanDate')||{}).value||todayIso();if(!st.trim()){toast('Сначала распознай текст задания');return;}if(!ss.trim()){toast('Укажи предмет');return;}state.extras.customHw.push({id:'scan-'+Date.now(),date:sd,subject:ss.trim(),text:st.trim(),created_by_user:true,scanned:true});state.scanText='';saveExtras();render();toast('Задание добавлено в дневник');}
+      else if (a === 'ask-scanned-ai') {var st=(document.getElementById('scanText')||{}).value||'';if(!st.trim()){toast('Сначала распознай текст задания');return;}state.tab='more';state.morePage='ai';render();var box=document.getElementById('aiQuestion');if(box){box.value='Помоги разобрать задание по фото. Объясни ход решения и проверь ответ:\n\n'+st;box.focus();}}
+      else if (a === 'backup-export') {var bp=(document.getElementById('backupPassword')||{}).value||'';if(bp.length<8){toast('Пароль должен быть не короче 8 символов');return;}if(hasBridge&&App.exportBackup(bp)){toast('Выбери место для сохранения копии');}else toast('Не удалось начать создание копии');}
+      else if (a === 'backup-import') {var bp=(document.getElementById('backupPassword')||{}).value||'';if(bp.length<8){toast('Введи пароль от копии (минимум 8 символов)');return;}if(hasBridge&&App.importBackup(bp)){toast('Выбери файл резервной копии');}else toast('Не удалось начать восстановление');}
+      else if (a === 'toggle-app-lock') {var sec={};try{sec=JSON.parse(App.securityStatus());}catch(e){}var enable=!sec.enabled;if(enable&&!sec.available){toast('Сначала включи отпечаток или PIN экрана в Android');return;}if(hasBridge&&App.setAppLock(enable)){toast(enable?'Защита включена':'Защита выключена');render();}else toast('Не удалось изменить настройку защиты');}
+      else if (a === 'save-smart-alarm') {var enabled=!!((document.getElementById('smartAlarmEnabled')||{}).checked),minutes=Number((document.getElementById('smartAlarmMinutes')||{}).value)||30;state.extras.smartAlarm=enabled;state.extras.smartAlarmMinutes=minutes;saveExtras();if(hasBridge&&typeof App.saveSmartAlarm==='function')App.saveSmartAlarm(enabled,minutes);toast(enabled?'Напоминание перед первым уроком включено':'Напоминание выключено');render();}
       else if (a === 'save-gemini-key') saveGeminiKeyUI();
       else if (a === 'refresh-ai-models') refreshGeminiModels();
       else if (a === 'clear-ai-key') {if(hasBridge&&typeof App.clearAssistantKey==='function'){App.clearAssistantKey();toast('API-ключ удалён');render();}}

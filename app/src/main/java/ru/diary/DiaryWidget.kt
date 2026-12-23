@@ -103,6 +103,22 @@ class DiaryWidget : AppWidgetProvider() {
             return PendingIntent.getBroadcast(ctx, reqCode, i, piFlags())
         }
 
+        private fun quickActionIntent(
+            ctx: Context,
+            requestCode: Int,
+            tab: String? = null,
+            page: String? = null,
+            startFocus: Boolean = false
+        ): PendingIntent {
+            val i = Intent(ctx, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (!tab.isNullOrBlank()) putExtra("open_tab", tab)
+                if (!page.isNullOrBlank()) putExtra("open_more", page)
+                if (startFocus) putExtra("start_focus", true)
+            }
+            return PendingIntent.getActivity(ctx, requestCode, i, piFlags())
+        }
+
         private fun refreshIntent(ctx: Context): PendingIntent {
             val i = Intent(ctx, DiaryWidget::class.java).apply { action = ACTION_REFRESH }
             return PendingIntent.getBroadcast(ctx, 99, i, piFlags())
@@ -306,6 +322,8 @@ class DiaryWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.w_tab_lessons, tabIntent(ctx, "lessons", 10))
             views.setOnClickPendingIntent(R.id.w_tab_hw, tabIntent(ctx, "hw", 11))
             views.setOnClickPendingIntent(R.id.w_tab_marks, tabIntent(ctx, "marks", 12))
+            views.setOnClickPendingIntent(R.id.w_quick_hw, quickActionIntent(ctx, 131, tab = "hw"))
+            views.setOnClickPendingIntent(R.id.w_quick_focus, quickActionIntent(ctx, 132, page = "ai", startFocus = true))
 
             when {
                 lessons.isEmpty() && marks.isEmpty() -> {

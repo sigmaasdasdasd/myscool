@@ -1,6 +1,5 @@
 package ru.diary
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -28,6 +27,10 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -41,7 +44,7 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.concurrent.thread
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private var loginWrap: LinearLayout? = null
@@ -54,9 +57,20 @@ class MainActivity : Activity() {
 
     private val apiUrls = java.util.Collections.synchronizedSet(linkedSetOf<String>())
     private val prefs by lazy { getSharedPreferences("d", MODE_PRIVATE) }
+    private var lockedOverlay: LinearLayout? = null
+    private var unlockedForForeground = false
+    private var authInProgress = false
+    private var pendingBackupPassword = ""
+
+    companion object {
+        private const val REQUEST_SCAN_IMAGE = 6501
+        private const val REQUEST_BACKUP_EXPORT = 6502
+        private const val REQUEST_BACKUP_IMPORT = 6503
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SessionSecretStore.load(this) // migrate old plaintext session into Android Keystore
 
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#0D0E12"))
@@ -85,6 +99,11 @@ class MainActivity : Activity() {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             overScrollMode = View.OVER_SCROLL_NEVER
             addJavascriptInterface(Bridge(), "App")
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    handleWidgetLaunch()
+                }
+            }
             loadUrl("file:///android_asset/index.html")
         }
 
@@ -110,8 +129,200 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        maybeLockApp()
         if (::web.isInitialized) js("if(window.render)render()")
         DiaryWidget.updateAll(this)
+    }
+
+    override fun onPause() {
+        if (prefs.getBoolean("app_lock_enabled", false)) unlockedForForeground = false
+        super.onPause()
+    }
+
+    private fun maybeLockApp() {
+        if (!prefs.getBoolean("app_lock_enabled", false) || unlockedForForeground || !::root.isInitialized) return
+        if (lockedOverlay == null) {
+            lockedOverlay = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(28), dp(24), dp(28), dp(24))
+                setBackgroundColor(Color.parseColor("#080B12"))
+                addView(TextView(this@MainActivity).apply {
+                    text = "ДНЕВНИК ЗАЩИЩЁН"
+                    setTextColor(Color.WHITE)
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Подтвердите личность, чтобы открыть оценки и расписание."
+                    setTextColor(Color.LTGRAY)
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(10), 0, dp(18))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Разблокировать"
+                    setTextColor(Color.BLACK)
+                    textSize = 15f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(24), dp(13), dp(24), dp(13))
+                    setBackgroundColor(Color.parseColor("#C8FF00"))
+                    setOnClickListener { startBiometricUnlock() }
+                })
+            }
+            root.addView(lockedOverlay, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        startBiometricUnlock()
+    }
+
+    private fun startBiometricUnlock() {
+        if (authInProgress || unlockedForForeground) return
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        val status = BiometricManager.from(this).canAuthenticate(authenticators)
+        if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+            js("toast('Настрой отпечаток или блокировку экрана Android, затем попробуй снова')")
+            return
+        }
+        authInProgress = true
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    authInProgress = false
+                    unlockedForForeground = true
+                    lockedOverlay?.let { root.removeView(it) }
+                    lockedOverlay = null
+                    handleWidgetLaunch()
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    authInProgress = false
+                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                    ) js("toast('Не удалось разблокировать приложение')")
+                }
+                override fun onAuthenticationFailed() {
+                    js("toast('Биометрия не распознана. Попробуй ещё раз.')")
+                }
+            })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Разблокировать Дневник")
+            .setSubtitle("Подтвердите личность")
+            .setDeviceCredentialAllowed(true)
+            .build()
+        prompt.authenticate(info)
+    }
+
+    private fun openHomeworkScanner() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { startActivityForResult(intent, REQUEST_SCAN_IMAGE) }
+            .onFailure { js("toast('Не удалось открыть выбор изображения')") }
+    }
+
+    private fun beginBackupExport(password: String) {
+        pendingBackupPassword = password
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "diary-backup-${System.currentTimeMillis()}.diarybackup")
+        }
+        runCatching { startActivityForResult(intent, REQUEST_BACKUP_EXPORT) }
+            .onFailure {
+                pendingBackupPassword = ""
+                js("if(window.onBackupResult)window.onBackupResult(false,'Не удалось открыть сохранение файла')")
+            }
+    }
+
+    private fun beginBackupImport(password: String) {
+        pendingBackupPassword = password
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { startActivityForResult(intent, REQUEST_BACKUP_IMPORT) }
+            .onFailure {
+                pendingBackupPassword = ""
+                js("if(window.onBackupResult)window.onBackupResult(false,'Не удалось открыть файл')")
+            }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode in REQUEST_SCAN_IMAGE..REQUEST_BACKUP_IMPORT) pendingBackupPassword = ""
+            return
+        }
+        val uri = data.data!!
+        when (requestCode) {
+            REQUEST_SCAN_IMAGE -> {
+                thread {
+                    val result = runCatching { StudyAssistantApi.scanImage(this@MainActivity, uri) }
+                    if (result.isSuccess) {
+                        js("if(window.onScannedText)window.onScannedText(${JSONObject.quote(result.getOrNull().orEmpty())},false)")
+                    } else {
+                        val message = result.exceptionOrNull()?.message ?: "Gemini не смог распознать изображение."
+                        js("if(window.onScannedText)window.onScannedText(${JSONObject.quote(message)},true)")
+                    }
+                }
+            }
+            REQUEST_BACKUP_EXPORT -> {
+                val password = pendingBackupPassword
+                pendingBackupPassword = ""
+                runCatching {
+                    val raw = DiaryBackup.create(this, password)
+                    contentResolver.openOutputStream(uri)?.use { it.write(raw.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Не удалось записать файл")
+                }.onSuccess {
+                    js("if(window.onBackupResult)window.onBackupResult(true,'Зашифрованная резервная копия сохранена')")
+                }.onFailure {
+                    js("if(window.onBackupResult)window.onBackupResult(false,${JSONObject.quote(it.message ?: "Ошибка резервного копирования")})")
+                }
+            }
+            REQUEST_BACKUP_IMPORT -> {
+                val password = pendingBackupPassword
+                pendingBackupPassword = ""
+                runCatching {
+                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Не удалось прочитать файл")
+                    DiaryBackup.restore(this, password, raw)
+                }.onSuccess {
+                    js("if(window.onBackupResult)window.onBackupResult(true,'Данные восстановлены')")
+                }.onFailure {
+                    js("if(window.onBackupResult)window.onBackupResult(false,${JSONObject.quote(it.message ?: "Пароль неверный или файл повреждён")})")
+                }
+            }
+        }
+    }
+
+
+
+    private fun handleWidgetLaunch() {
+        if (prefs.getBoolean("app_lock_enabled", false) && !unlockedForForeground) return
+        val tab = intent.getStringExtra("open_tab").orEmpty()
+        val page = intent.getStringExtra("open_more").orEmpty()
+        val focus = intent.getBooleanExtra("start_focus", false)
+        if (tab.isBlank() && page.isBlank() && !focus) return
+        web.postDelayed({
+            if (tab.isNotBlank()) js("if(window.openTabFromWidget)window.openTabFromWidget(${JSONObject.quote(tab)})")
+            if (page.isNotBlank()) js("if(window.openMoreFromWidget)window.openMoreFromWidget(${JSONObject.quote(page)})")
+            if (focus) js("if(window.startFocusFromWidget)window.startFocusFromWidget()")
+        }, 250)
+        intent.removeExtra("open_tab")
+        intent.removeExtra("open_more")
+        intent.removeExtra("start_focus")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::web.isInitialized) web.post { handleWidgetLaunch() }
     }
 
     @Suppress("DEPRECATION")
@@ -151,6 +362,61 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun extras(): String = prefs.getString("extras", "{}") ?: "{}"
+
+        @JavascriptInterface fun studyEvents(): String = StudyEvents.events(this@MainActivity)
+        @JavascriptInterface fun studyArchive(): String = StudyEvents.archive(this@MainActivity)
+        @JavascriptInterface fun markStudyEventsSeen() = StudyEvents.markSeen(this@MainActivity)
+        @JavascriptInterface fun clearStudyEvents() = StudyEvents.clear(this@MainActivity)
+
+        @JavascriptInterface fun scanHomeworkImage() = runOnUiThread { openHomeworkScanner() }
+
+        @JavascriptInterface fun exportBackup(password: String): Boolean {
+            if (password.length < 8) return false
+            runOnUiThread { beginBackupExport(password) }
+            return true
+        }
+
+        @JavascriptInterface fun importBackup(password: String): Boolean {
+            if (password.length < 8) return false
+            runOnUiThread { beginBackupImport(password) }
+            return true
+        }
+
+        @JavascriptInterface fun securityStatus(): String {
+            val status = BiometricManager.from(this@MainActivity).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+            return JSONObject()
+                .put("enabled", prefs.getBoolean("app_lock_enabled", false))
+                .put("available", status == BiometricManager.BIOMETRIC_SUCCESS)
+                .toString()
+        }
+
+        @JavascriptInterface fun setAppLock(enabled: Boolean): Boolean {
+            if (enabled) {
+                val status = BiometricManager.from(this@MainActivity).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+                if (status != BiometricManager.BIOMETRIC_SUCCESS) return false
+                prefs.edit().putBoolean("app_lock_enabled", true).apply()
+                unlockedForForeground = false
+                runOnUiThread { maybeLockApp() }
+            } else {
+                prefs.edit().putBoolean("app_lock_enabled", false).apply()
+                unlockedForForeground = true
+                runOnUiThread {
+                    lockedOverlay?.let { root.removeView(it) }
+                    lockedOverlay = null
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun saveSmartAlarm(enabled: Boolean, minutes: Int) {
+            prefs.edit().putBoolean("smart_alarm_enabled", enabled)
+                .putInt("smart_alarm_minutes", minutes.coerceIn(15, 120)).apply()
+            DiaryReminders.schedule(this@MainActivity)
+        }
 
         @JavascriptInterface fun appearance(): String = prefs.getString("appearance", "{}") ?: "{}"
 
@@ -336,9 +602,10 @@ class MainActivity : Activity() {
             runSync()
         }
 
-        @JavascriptInterface fun hasToken(): Boolean =
-            !prefs.getString("token", "").isNullOrEmpty() ||
-                !prefs.getString("extra_cookie", "").isNullOrEmpty()
+        @JavascriptInterface fun hasToken(): Boolean {
+            val session = SessionSecretStore.load(this@MainActivity)
+            return session.optString("token").isNotBlank() || session.optString("cookie").isNotBlank()
+        }
 
         @JavascriptInterface fun widgetCount(): Int {
             val mgr = AppWidgetManager.getInstance(this@MainActivity)
@@ -388,10 +655,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun diagnostics(): String {
-            val tok = prefs.getString("token", "") ?: ""
+            val tok = SessionSecretStore.load(this@MainActivity).optString("token")
             val masked = when {
                 tok.length > 10 -> "${tok.take(5)}…${tok.takeLast(4)}"
-                tok.isNotEmpty() -> "установлен"
+                tok.isNotEmpty() -> "установлен (зашифрован)"
                 else -> "нет"
             }
             return JSONObject()
@@ -411,9 +678,8 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun logout() = runOnUiThread {
+            SessionSecretStore.clear(this@MainActivity)
             prefs.edit()
-                .remove("token")
-                .remove("extra_cookie")
                 .remove("profile_id")
                 .remove("base_url")
                 .remove("data")
@@ -673,9 +939,8 @@ class MainActivity : Activity() {
             else -> DiaryApi.DEFAULT_BASE
         }
 
+        SessionSecretStore.save(this, bestToken, bestCookie)
         prefs.edit()
-            .putString("token", bestToken)
-            .putString("extra_cookie", bestCookie)
             .putString("base_url", chosenBase)
             .apply {
                 if (capturedProfile.isNotEmpty()) putString("profile_id", capturedProfile)
@@ -1003,8 +1268,9 @@ object DiaryApi {
 
     fun sync(ctx: Context): Result<JSONObject> = runCatching {
         val p = prefs(ctx)
-        val token = p.getString("token", "").orEmpty()
-        val extraCookie = p.getString("extra_cookie", "").orEmpty()
+        val session = SessionSecretStore.load(ctx)
+        val token = session.optString("token")
+        val extraCookie = session.optString("cookie")
         if (token.isEmpty() && extraCookie.isEmpty()) {
             error("Сначала войдите в дневник")
         }
@@ -1284,6 +1550,7 @@ object DiaryApi {
             .put("hw", JSONArray(hwList.distinctBy { it.optString("id") }.sortedBy { it.optString("date") }))
             .put("sync_warning", warnings.distinct().joinToString("\n"))
 
+        StudyEvents.recordSync(ctx, cachedData, data, scheduleLoaded, marksLoaded, homeworksLoaded)
         p.edit()
             .putString("data", data.toString())
             .putString("last_error", warnings.distinct().joinToString("\n"))
