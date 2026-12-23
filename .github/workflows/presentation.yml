@@ -1,0 +1,30 @@
+name: DIARY video presentation
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/render_presentation.py"
+      - ".github/workflows/presentation.yml"
+      - "app/src/main/assets/index.html"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install renderer dependency
+        run: python -m pip install --disable-pip-version-check pillow
+      - name: Render MP4 presentation
+        run: python tools/render_presentation.py --output dist/DIARY-2.03-presentation.mp4
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: diary-video-presentation
+          path: dist/DIARY-2.03-presentation.mp4
+          if-no-files-found: error
+          retention-days: 90
