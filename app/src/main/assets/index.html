@@ -479,31 +479,35 @@
   .v2-tag{display:inline-block;padding:4px 7px;border-radius:7px;background:var(--card2);color:var(--muted);font-size:9px;font-weight:800}
   .v2-empty{border:1px dashed var(--line);border-radius:15px;padding:18px 12px;text-align:center;color:var(--muted);font-size:12px;line-height:1.5}
 
+.topbar{padding:9px 10px 9px 11px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:20px;background:linear-gradient(120deg,color-mix(in srgb,var(--card) 94%,transparent),color-mix(in srgb,var(--card2) 85%,transparent));box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.brand{gap:9px;min-width:0}.brand-emblem{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:12px;background:var(--accent);color:var(--accent-ink);box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 22%,transparent)}.brand-emblem svg{width:22px;height:22px}.brand-copy{display:flex;flex-direction:column;gap:1px;line-height:1}.brand-mark{font-size:14px;letter-spacing:.11em;font-weight:950}.brand-subline{font-size:8px;letter-spacing:.19em;color:var(--muted);font-weight:850;margin-top:3px}.topbar .live-dot{width:6px;height:6px;box-shadow:0 0 7px var(--accent)}.top-actions{gap:6px}.top-actions .icon-btn{width:36px;height:36px;min-width:36px;padding:0;border-radius:12px;background:var(--card2)}
+.ui-icon{display:inline-block;flex:0 0 auto;vertical-align:middle}.dock-btn .ui-icon{width:19px;height:19px}.dock-btn{gap:4px;padding:9px 4px 8px;min-height:54px}.dock-btn.active{box-shadow:0 5px 15px color-mix(in srgb,var(--accent) 22%,transparent)}
+.section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 13px}.section-nav-item{min-width:0;min-height:66px;padding:9px 3px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,var(--card),var(--card2));color:var(--muted);font:800 10px/1.1 inherit;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}.section-nav-item:active{transform:scale(.97)}.section-nav-item .ui-icon{width:20px;height:20px}.section-nav-item.active{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);box-shadow:0 6px 17px color-mix(in srgb,var(--accent) 18%,transparent)}.section-nav-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-icon{width:38px;height:38px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card2));font-size:0}.workspace-icon .ui-icon{width:21px;height:21px}.workspace-tile{background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--card2) 80%,var(--card)));border-radius:19px;min-height:94px;padding:13px;border-color:color-mix(in srgb,var(--line) 75%,transparent)}.workspace-tile b{margin-top:9px}
+.home-widget{border-radius:20px;background:linear-gradient(145deg,var(--card),var(--card2));border-color:color-mix(in srgb,var(--line) 80%,transparent)}.card{border-radius:21px}.ticket{border-radius:28px;border:1px solid color-mix(in srgb,var(--hero-ink) 8%,transparent)}.quick-add-kind{min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}.quick-add-kind .ui-icon{width:19px;height:19px}
+@media(max-width:360px){.section-nav{gap:5px}.section-nav-item{font-size:9px;min-height:62px}.brand-subline{letter-spacing:.13em}}
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <div class="brand">
-    <span class="live-dot" id="connDot"></span>
-    <span class="brand-mark">ДНЕВНИК</span>
+    <span class="brand-emblem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h8a6 6 0 0 1 0 12H5z"/><path d="M5 16v4h8a6 6 0 0 0 5-2.7"/></svg></span><span class="brand-copy"><span class="brand-mark">ДНЕВНИК</span><span class="brand-subline">STUDY SPACE</span></span><span class="live-dot" id="connDot"></span>
     <span class="mono" style="font-size:10px;color:var(--muted)" id="demoTag"></span>
   </div>
   <div class="top-actions">
-    <button class="icon-btn" id="quickAddBtn" data-act="quick-add" title="Быстро добавить">＋</button>
-    <button class="icon-btn" id="themeBtn" title="Тема">◐</button>
-    <button class="icon-btn" id="syncBtn" title="Обновить"><span id="syncIcon">↻</span></button>
+    <button class="icon-btn" id="quickAddBtn" data-act="quick-add" title="Быстро добавить"><svg class="ui-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="icon-btn" id="themeBtn" title="Тема"><svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg></button><button class="icon-btn" id="syncBtn" title="Обновить"><span id="syncIcon"><svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 7v5h-5M4 17v-5h5M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></svg></span></button>
   </div>
 </div>
 
 <div id="view"></div>
 
 <nav class="dock">
-  <button class="dock-btn active" data-tab="today"><span class="ic">◉</span><span>Сегодня</span></button>
-  <button class="dock-btn" data-tab="week"><span class="ic">▦</span><span>Неделя</span></button>
-  <button class="dock-btn" data-tab="hw"><span class="ic">✓</span><span>ДЗ</span><span class="dock-badge hidden" id="hwBadge">0</span></button>
-  <button class="dock-btn" data-tab="marks"><span class="ic">▲</span><span>Оценки</span></button>
-  <button class="dock-btn" data-tab="more"><span class="ic">≡</span><span>Пульт</span></button>
+<button class="dock-btn active" data-tab="today"><span class="ic"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg></span><span>Сегодня</span></button>
+<button class="dock-btn" data-tab="week"><span class="ic"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4M17 2v4M3 9h18M7 13h3M7 17h3M14 13h3"/></svg></span><span>Неделя</span></button>
+<button class="dock-btn" data-tab="hw"><span class="ic"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5zM4 17.5A2.5 2.5 0 0 1 6.5 15H12M8 8h8M15 17l2 2 4-4"/></svg></span><span>ДЗ</span><span class="dock-badge hidden" id="hwBadge">0</span></button>
+<button class="dock-btn" data-tab="marks"><span class="ic"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h16M7 15l4-4 3 2 5-7"/></svg></span><span>Оценки</span></button>
+<button class="dock-btn" data-tab="more"><span class="ic"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>Разделы</span></button>
 </nav>
 
 <div class="backdrop" id="simBackdrop">
@@ -567,6 +571,33 @@
       .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
       .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
+var UI_ICONS={
+home:'<path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"/>',
+calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18m-13 5 2 2 5-5"/>',
+book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5zM4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h6"/>',
+chart:'<path d="M4 19V5M4 19h17m-14-4 4-4 3 2 5-7m-4 0h4v4"/>',
+grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+settings:'<circle cx="12" cy="12" r="3"/><path d="M19 13.5a7 7 0 0 0 0-3l2-1.5-2-3-2.3.8a7 7 0 0 0-2.6-1.5L13.5 3h-3l-.6 2.3a7 7 0 0 0-2.6 1.5L5 6l-2 3 2 1.5a7 7 0 0 0 0 3L3 15l2 3 2.3-.8a7 7 0 0 0 2.6 1.5l.6 2.3h3l.6-2.3a7 7 0 0 0 2.6-1.5L19 18l2-3z"/>',
+dashboard:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/>',
+planner:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4M17 2v4M3 9h18m-13 5 2 2 5-4"/>',
+note:'<path d="M6 3h8l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M8 12h8M8 16h6"/>',
+palette:'<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.7 1.7 0 0 1 1.3-2.8H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>',
+bot:'<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 17h6M2 12v4M22 12v4"/>',
+test:'<path d="M8 3h8M9 3v4l-4 9a3 3 0 0 0 2.7 4h8.6a3 3 0 0 0 2.7-4l-4-9V3M8 14h8"/>',
+cards:'<rect x="4" y="5" width="13" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12M7 10h6M7 14h5"/>',
+scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
+trend:'<path d="M4 19V5M4 19h16m-13-4 4-4 3 2 5-7m-4 0h4v4"/>',
+award:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4"/>',
+brain:'<path d="M12 5a3 3 0 0 0-5.8-1 3.5 3.5 0 0 0-2.1 5.8A3.5 3.5 0 0 0 5 16a3 3 0 0 0 3 4 3 3 0 0 0 4-2.8zm0 0a3 3 0 0 1 5.8-1 3.5 3.5 0 0 1 2.1 5.8A3.5 3.5 0 0 1 19 16a3 3 0 0 1-3 4 3 3 0 0 1-4-2.8"/>',
+shield:'<path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6zM8.5 12l2.2 2.2 4.8-5"/>',
+habit:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/>',
+history:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2"/>',
+folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+bookCheck:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5zM4 17.5A2.5 2.5 0 0 1 6.5 15H12M8 8h8m-1 9 2 2 4-4"/>'
+};
+function uiIcon(name,size){var key=UI_ICONS[name]?name:'grid',px=Number(size)||20;return '<svg class="ui-icon" width="'+px+'" height="'+px+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+UI_ICONS[key]+'</svg>';}
+
   function pad(n){ return (n < 10 ? '0' : '') + n; }
   function todayIso(){
     var d = new Date();
@@ -1051,12 +1082,12 @@
         html+='<div class="hero-sub" style="margin-top:8px">'+todayOpen.length+' на сегодня · '+upcoming.length+' на ближайшую неделю</div></div>';
       }else if(key==='quick'){
         html+='<div class="home-widget"><div class="home-widget-title"><b>Быстрый доступ</b><span class="sec-sub">Одно касание</span></div><div class="workspace-grid" style="margin:0">';
-        html+='<button class="workspace-tile" data-home-open="planner"><span class="workspace-icon">✚</span><b>Новая задача</b><small>Добавить в план</small></button>';
-        html+='<button class="workspace-tile" data-home-open="notes"><span class="workspace-icon">▤</span><b>Заметка</b><small>Записать мысль</small></button>';
-        html+='<button class="workspace-tile" data-home-open="cards"><span class="workspace-icon">◇</span><b>Карточки</b><small>Повторить материал</small></button>';
-        html+='<button class="workspace-tile" data-home-open="habits"><span class="workspace-icon">✓</span><b>Привычки</b><small>Отметить прогресс</small></button>';
-        html+='<button class="workspace-tile" data-home-open="examPrep"><span class="workspace-icon">◷</span><b>Контрольная</b><small>Составить план подготовки</small></button>';
-        html+='<button class="workspace-tile" data-home-open="projects"><span class="workspace-icon">▣</span><b>Проекты</b><small>Этапы и дедлайны</small></button></div></div>';
+        html+='<button class="workspace-tile" data-home-open="planner"><span class="workspace-icon">'+uiIcon('plus',21)+'</span><b>Новая задача</b><small>Добавить в план</small></button>';
+        html+='<button class="workspace-tile" data-home-open="notes"><span class="workspace-icon">'+uiIcon('note',21)+'</span><b>Заметка</b><small>Записать мысль</small></button>';
+        html+='<button class="workspace-tile" data-home-open="cards"><span class="workspace-icon">'+uiIcon('cards',21)+'</span><b>Карточки</b><small>Повторить материал</small></button>';
+        html+='<button class="workspace-tile" data-home-open="habits"><span class="workspace-icon">'+uiIcon('habit',21)+'</span><b>Привычки</b><small>Отметить прогресс</small></button>';
+        html+='<button class="workspace-tile" data-home-open="examPrep"><span class="workspace-icon">'+uiIcon('calendar',21)+'</span><b>Контрольная</b><small>Составить план подготовки</small></button>';
+        html+='<button class="workspace-tile" data-home-open="projects"><span class="workspace-icon">'+uiIcon('folder',21)+'</span><b>Проекты</b><small>Этапы и дедлайны</small></button></div></div>';
       }else if(key==='progress'){
         var openAll=tasks.filter(function(t){return !t.done&&t.kind!=='event';}).length;
         html+='<div class="home-widget"><div class="home-widget-title"><b>Мой прогресс</b><button class="tiny-btn" data-home-open="stats">Статистика →</button></div>';
@@ -1119,9 +1150,9 @@
     root.classList.toggle('show',!!state.quickAddOpen);
     root.setAttribute('aria-hidden',state.quickAddOpen?'false':'true');
     if(!state.quickAddOpen){root.innerHTML='';return;}
-    var kinds=[['task','✓','Задача'],['homework','▤','ДЗ'],['event','◷','Событие'],['note','✎','Заметка']];
+    var kinds=[['task','habit','Задача'],['homework','bookCheck','ДЗ'],['event','calendar','Событие'],['note','note','Заметка']];
     var out='<div class="quick-add-sheet" role="dialog" aria-modal="true"><div class="quick-add-head"><div><div class="pill pill-lime">QUICK CAPTURE</div><h2 style="margin:8px 0 0;font-size:21px">Быстро добавить</h2></div><button class="icon-btn" data-act="quick-add-close" aria-label="Закрыть">×</button></div>';
-    out+='<div class="quick-add-kinds">'+kinds.map(function(k){return '<button class="quick-add-kind'+(state.quickAddKind===k[0]?' active':'')+'" data-quick-kind="'+k[0]+'"><span>'+k[1]+'</span>'+k[2]+'</button>';}).join('')+'</div>';
+    out+='<div class="quick-add-kinds">'+kinds.map(function(k){return '<button class="quick-add-kind'+(state.quickAddKind===k[0]?' active':'')+'" data-quick-kind="'+k[0]+'"><span>'+uiIcon(k[1],19)+'</span>'+k[2]+'</button>';}).join('')+'</div>';
     var kind=state.quickAddKind;
     out+='<div class="quick-add-form">';
     if(kind==='note'){
@@ -1958,14 +1989,14 @@
 
   function renderToolsHub(){
     var groups=[
-      {title:'Учёба',sub:'Помощь и повторение материала',items:[['ai','AI-помощник','Разбор заданий и объяснения','✦'],['exam','AI-тест','Проверка знаний','◇'],['cards','Карточки','Повторение терминов','▤'],['scanner','Сканер ДЗ','Распознать текст с фото','⌕']]},
-      {title:'Результаты',sub:'Оценки и динамика',items:[['gradesCalc','Оценки+','Расчёт среднего балла','▲'],['analytics','Нагрузка','Загруженность недели','◷'],['wrapped','Учебный итог','Сводка достижений','✧'],['knowledge','Карта знаний','Темы по предметам','⌘'],['archive','Архив','История по месяцам','▦'],['achievements','Награды','Личные достижения','★']]},
-      {title:'Дополнительно',sub:'Необязательные разделы',items:[['events','События','Изменения дневника','◉'],['habits','Привычки','Личный трекер','✓'],['privacy','Защита','Биометрия и резервная копия','⌑']]}
+      {title:'Учёба',sub:'Помощь и повторение материала',items:[['ai','AI-помощник','Разбор заданий и объяснения','bot'],['exam','AI-тест','Проверка знаний','test'],['cards','Карточки','Повторение терминов','cards'],['scanner','Сканер ДЗ','Распознать текст с фото','scan']]},
+      {title:'Результаты',sub:'Оценки и динамика',items:[['gradesCalc','Оценки+','Расчёт среднего балла','chart'],['analytics','Нагрузка','Загруженность недели','trend'],['wrapped','Учебный итог','Сводка достижений','award'],['knowledge','Карта знаний','Темы по предметам','brain'],['archive','Архив','История по месяцам','history'],['achievements','Награды','Личные достижения','award']]},
+      {title:'Дополнительно',sub:'Необязательные разделы',items:[['events','События','Изменения дневника','calendar'],['habits','Привычки','Личный трекер','habit'],['privacy','Защита','Биометрия и резервная копия','shield']]}
     ];
     var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">TOOLS</span><h1 class="hero-subject" style="font-size:25px">Инструменты</h1><div class="hero-sub">Дополнительные возможности собраны здесь и не мешают основным разделам.</div></div></div>';
     groups.forEach(function(g){
       out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">'+g.title+'</span></div><div class="hero-sub" style="margin:-4px 0 12px">'+g.sub+'</div><div class="workspace-grid">';
-      g.items.forEach(function(x){out+='<button class="workspace-tile" data-morepage="'+x[0]+'"><span class="workspace-icon">'+x[3]+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>';});
+      g.items.forEach(function(x){out+='<button class="workspace-tile" data-morepage="'+x[0]+'"><span class="workspace-icon">'+uiIcon(x[3],21)+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>';});
       out+='</div></div>';
     });
     return out;
@@ -1976,8 +2007,8 @@
     var upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
     var diag={baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
     if(hasBridge){try{diag=JSON.parse(App.diagnostics());}catch(e){}}
-    var pages=[['main','Настройки'],['dashboard','Главный экран'],['planner','Планировщик'],['stats','Статистика'],['notes','Заметки'],['calendar','Календарь'],['design','Дизайн'],['tools','Инструменты']];
-    var nav='<div class="chips-row">'+pages.map(function(p){return '<div class="chip'+(state.morePage===p[0]?' active':'')+'" data-morepage="'+p[0]+'">'+p[1]+'</div>';}).join('')+'</div>';
+    var pages=[['main','Настройки','settings'],['dashboard','Главный экран','dashboard'],['planner','Планировщик','planner'],['stats','Статистика','chart'],['notes','Заметки','note'],['calendar','Календарь','calendar'],['design','Дизайн','palette'],['tools','Инструменты','grid']];
+    var nav='<div class="section-nav">'+pages.map(function(p){return '<button type="button" class="section-nav-item'+(state.morePage===p[0]?' active':'')+'" data-morepage="'+p[0]+'">'+uiIcon(p[2],20)+'<span>'+p[1]+'</span></button>';}).join('')+'</div>';
     if(state.morePage==='tools') return nav+renderToolsHub();
     if(state.morePage==='dashboard') return nav+renderDashboard();
     if(state.morePage==='planner') return nav+renderPlanner();

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="13dp"
+    android:padding="9dp"
     android:background="@drawable/widget_bg">
 
     <LinearLayout
@@ -36,8 +36,8 @@
         android:id="@+id/homework_widget_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="7dp"
+        android:layout_height="5dp"
+        android:layout_marginTop="5dp"
         android:max="10"
         android:progress="4"
         android:progressDrawable="@drawable/widget_progress" />
@@ -46,12 +46,12 @@
         android:id="@+id/homework_widget_row1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:padding="7dp"
+        android:layout_marginTop="4dp"
+        android:padding="5dp"
         android:background="@drawable/widget_row_bg"
         android:text="• Алгебра · 23.12&#10;Упражнения 1–5"
         android:textColor="#F4F1EA"
-        android:textSize="10sp"
+        android:textSize="9sp"
         android:maxLines="2"
         android:ellipsize="end" />
 
@@ -59,12 +59,12 @@
         android:id="@+id/homework_widget_row2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:padding="7dp"
+        android:layout_marginTop="3dp"
+        android:padding="5dp"
         android:background="@drawable/widget_row_bg"
         android:text="• Физика · 23.12&#10;Подготовить конспект"
         android:textColor="#F4F1EA"
-        android:textSize="10sp"
+        android:textSize="9sp"
         android:maxLines="2"
         android:ellipsize="end" />
 
@@ -72,12 +72,12 @@
         android:id="@+id/homework_widget_row3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:padding="7dp"
+        android:layout_marginTop="3dp"
+        android:padding="5dp"
         android:background="@drawable/widget_row_bg"
         android:text="• История · 24.12&#10;Повторить тему"
         android:textColor="#F4F1EA"
-        android:textSize="10sp"
+        android:textSize="9sp"
         android:maxLines="2"
         android:ellipsize="end" />
 
@@ -85,23 +85,23 @@
         android:id="@+id/homework_widget_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="4dp"
         android:text="Сделай маленький шаг сегодня."
         android:textColor="#A2A8B4"
         android:textSize="9sp"
-        android:maxLines="2" />
+        android:maxLines="1" />
 
     <TextView
         android:id="@+id/homework_widget_control"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:padding="7dp"
+        android:padding="5dp"
         android:background="@drawable/widget_pill_dark"
         android:text="БЛИЖАЙШАЯ КОНТРОЛЬНАЯ"
         android:textColor="#FFB16B"
         android:textSize="9sp"
         android:textStyle="bold"
-        android:maxLines="2"
+        android:maxLines="1"
         android:visibility="gone" />
 </LinearLayout>

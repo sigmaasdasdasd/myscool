@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="14dp"
+    android:padding="10dp"
     android:background="@drawable/widget_bg">
 
     <TextView
@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:background="@drawable/widget_pill_lime"
         android:paddingHorizontal="9dp"
-        android:paddingVertical="4dp"
+        android:paddingVertical="3dp"
         android:text="СЛЕДУЮЩИЙ УРОК"
         android:textColor="#0D0E12"
         android:textSize="9sp"
@@ -23,10 +23,10 @@
         android:id="@+id/next_widget_subject"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
+        android:layout_marginTop="6dp"
         android:text="Математика"
         android:textColor="#F4F1EA"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end" />
@@ -35,29 +35,29 @@
         android:id="@+id/next_widget_time"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
+        android:layout_marginTop="2dp"
         android:text="08:00 — 08:40"
         android:textColor="#A2A8B4"
-        android:textSize="12sp"
+        android:textSize="11sp"
         android:fontFamily="monospace" />
 
     <TextView
         android:id="@+id/next_widget_topic"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
+        android:layout_marginTop="6dp"
         android:text="ТЕМА · Линейные уравнения"
         android:textColor="#D4D9E2"
         android:textSize="11sp"
-        android:maxLines="2"
+        android:maxLines="1"
         android:ellipsize="end" />
 
     <ProgressBar
         android:id="@+id/next_widget_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="7dp"
-        android:layout_marginTop="10dp"
+        android:layout_height="5dp"
+        android:layout_marginTop="6dp"
         android:max="100"
         android:progress="50"
         android:progressDrawable="@drawable/widget_progress" />
@@ -66,13 +66,13 @@
         android:id="@+id/next_widget_next"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="11dp"
+        android:layout_marginTop="7dp"
         android:background="@drawable/widget_pill_dark"
-        android:padding="8dp"
+        android:padding="6dp"
         android:text="ДАЛЕЕ · 09:00 ФИЗИКА"
         android:textColor="#C8FF00"
         android:textSize="10sp"
         android:textStyle="bold"
-        android:maxLines="2"
+        android:maxLines="1"
         android:ellipsize="end" />
 </LinearLayout>

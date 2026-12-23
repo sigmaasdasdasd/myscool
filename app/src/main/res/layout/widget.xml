@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:background="@drawable/widget_bg"
-    android:padding="10dp"
+    android:padding="8dp"
     android:gravity="center_vertical">
 
     <LinearLayout
@@ -15,7 +15,7 @@
         android:layout_weight="0.40"
         android:orientation="vertical"
         android:background="@drawable/widget_hero_card"
-        android:padding="10dp"
+        android:padding="9dp"
         android:gravity="center_horizontal">
 
         <TextView
@@ -120,8 +120,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
                 android:background="@drawable/widget_tab_active"
                 android:text="УРОКИ"
                 android:textColor="#0D0E12"
@@ -135,8 +135,8 @@
                 android:layout_weight="1"
                 android:layout_marginLeft="3dp"
                 android:gravity="center"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
                 android:background="@drawable/widget_tab_idle"
                 android:text="ДЗ"
                 android:textColor="#A2A8B4"
@@ -150,8 +150,8 @@
                 android:layout_weight="1"
                 android:layout_marginLeft="3dp"
                 android:gravity="center"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
                 android:background="@drawable/widget_tab_idle"
                 android:text="ОЦЕНКИ"
                 android:textColor="#A2A8B4"
@@ -175,9 +175,9 @@
             android:id="@+id/w_next_lesson"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="4dp"
             android:background="@drawable/widget_pill_dark"
-            android:padding="6dp"
+            android:padding="5dp"
             android:text="ДАЛЕЕ · 09:00 МАТЕМАТИКА"
             android:textColor="#C8FF00"
             android:textSize="9sp"
@@ -191,7 +191,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:layout_marginTop="5dp"
-            android:layout_marginBottom="3dp">
+            android:layout_marginBottom="2dp">
 
             <TextView
                 android:id="@+id/w_rows_title"
@@ -225,22 +225,22 @@
             android:textSize="10sp"
             android:visibility="gone" />
 
-        <LinearLayout android:id="@+id/w_row_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="3dp" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/w_row_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginBottom="2dp" android:gravity="center_vertical">
             <TextView android:id="@+id/w_row_1_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#C8FF00" android:singleLine="true" />
             <TextView android:id="@+id/w_row_1_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
             <TextView android:id="@+id/w_row_1_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/w_row_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="3dp" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/w_row_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginBottom="2dp" android:gravity="center_vertical">
             <TextView android:id="@+id/w_row_2_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#8E95A2" android:singleLine="true" />
             <TextView android:id="@+id/w_row_2_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
             <TextView android:id="@+id/w_row_2_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/w_row_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="3dp" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/w_row_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginBottom="2dp" android:gravity="center_vertical">
             <TextView android:id="@+id/w_row_3_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#8E95A2" android:singleLine="true" />
             <TextView android:id="@+id/w_row_3_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
             <TextView android:id="@+id/w_row_3_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/w_row_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:layout_marginBottom="4dp" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/w_row_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:background="@drawable/widget_row_bg" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginBottom="2dp" android:gravity="center_vertical">
             <TextView android:id="@+id/w_row_4_left" android:layout_width="36dp" android:layout_height="wrap_content" android:fontFamily="monospace" android:textSize="9sp" android:textStyle="bold" android:textColor="#8E95A2" android:singleLine="true" />
             <TextView android:id="@+id/w_row_4_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:textStyle="bold" android:textColor="#F4F1EA" android:singleLine="true" android:ellipsize="end" />
             <TextView android:id="@+id/w_row_4_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:maxWidth="56dp" android:fontFamily="monospace" android:textSize="8sp" android:textColor="#8E95A2" android:singleLine="true" android:ellipsize="end" />
@@ -249,15 +249,16 @@
         <ImageView
             android:id="@+id/w_marks_chart"
             android:layout_width="match_parent"
-            android:layout_height="28dp"
+            android:layout_height="24dp"
             android:layout_marginTop="2dp"
             android:scaleType="fitXY"
             android:contentDescription="Последние оценки" />
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:layout_marginTop="5dp"
+            android:layout_height="24dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
             <TextView
