@@ -1015,7 +1015,7 @@
       out+='<div class="workspace-row'+(isDone?' done':'')+'">';
       if(canToggle)out+='<button class="workspace-check" data-task-toggle="'+t.kind+'" data-task-id="'+esc(t.id)+'">'+(isDone?'✓':'')+'</button>';
       else out+='<span style="width:27px;text-align:center">◷</span>';
-      out+='<div class="workspace-row-main"><b>'+priority+esc(t.title)+'</b><small>'+esc(t.subject||t.kind==='event'?'Событие':'')+(t.time?' · '+esc(t.time):'')+(t.details?' · '+esc(t.details):'')+'</small></div>';
+      out+='<div class="workspace-row-main"><b>'+priority+esc(t.title)+'</b><small>'+esc(t.subject||(t.kind==='event'?'Событие':''))+(t.time?' · '+esc(t.time):'')+(t.details?' · '+esc(t.details):'')+'</small></div>';
       if(t.kind==='task')out+='<button class="tiny-btn" data-task-delete="'+esc(t.id)+'">×</button>';
       out+='</div>';
     });
