@@ -428,6 +428,7 @@
   .workspace-bar{height:7px;border-radius:99px;background:var(--card2);overflow:hidden;margin-top:8px}
   .workspace-bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}
   .workspace-empty{padding:19px 12px;border:1px dashed var(--line);border-radius:15px;text-align:center;color:var(--muted);font-size:12px;line-height:1.5}
+  .quick-add-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.62);backdrop-filter:blur(9px);display:none;align-items:flex-end;justify-content:center;padding:14px}.quick-add-backdrop.show{display:flex;animation:qaFade .18s ease}.quick-add-sheet{width:min(100%,520px);max-height:88vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:var(--shadow);animation:qaUp .22s ease}.quick-add-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.quick-add-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0 16px}.quick-add-kind{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:13px;padding:10px 4px;font-size:11px;font-weight:800}.quick-add-kind.active{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}.quick-add-kind span{display:block;font-size:18px;margin-bottom:4px}.quick-add-form{display:grid;gap:9px}.quick-add-form .field{width:100%}@keyframes qaFade{from{opacity:0}to{opacity:1}}@keyframes qaUp{from{transform:translateY(24px);opacity:.5}to{transform:translateY(0);opacity:1}}
   @media(max-width:360px){.workspace-grid{grid-template-columns:1fr 1fr}.mini-stat{padding:8px 6px}.mini-stat b{font-size:16px}}
 
 
@@ -473,6 +474,7 @@
     <span class="mono" style="font-size:10px;color:var(--muted)" id="demoTag"></span>
   </div>
   <div class="top-actions">
+    <button class="icon-btn" id="quickAddBtn" data-act="quick-add" title="Быстро добавить">＋</button>
     <button class="icon-btn" id="themeBtn" title="Тема">◐</button>
     <button class="icon-btn" id="syncBtn" title="Обновить"><span id="syncIcon">↻</span></button>
   </div>
@@ -492,6 +494,7 @@
   <div class="sheet" id="simSheet"></div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="quick-add-backdrop" id="quickAddRoot" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -538,7 +541,9 @@
     calendarDay: todayIso(),
     showAddEvent: false,
     showAddHw: false,
-    morePage: 'main'
+    morePage: 'main',
+    quickAddOpen: false,
+    quickAddKind: 'task'
   };
 
   function esc(s) {
@@ -1087,6 +1092,31 @@
     out+='<div class="btn-row"><input class="field" id="plannerTime" type="time"><select class="field" id="plannerPriority"><option value="low">Низкий приоритет</option><option value="medium" selected>Обычный приоритет</option><option value="high">Высокий приоритет</option></select></div>';
     out+='<textarea class="field full" id="plannerDetails" placeholder="Подробности (необязательно)"></textarea><button class="btn btn-primary" data-act="planner-add">Добавить в план</button></div></div>';
     return out;
+  }
+
+
+  function renderQuickAddUI(){
+    var root=document.getElementById('quickAddRoot');
+    if(!root)return;
+    root.classList.toggle('show',!!state.quickAddOpen);
+    root.setAttribute('aria-hidden',state.quickAddOpen?'false':'true');
+    if(!state.quickAddOpen){root.innerHTML='';return;}
+    var kinds=[['task','✓','Задача'],['homework','▤','ДЗ'],['event','◷','Событие'],['note','✎','Заметка']];
+    var out='<div class="quick-add-sheet" role="dialog" aria-modal="true"><div class="quick-add-head"><div><div class="pill pill-lime">QUICK CAPTURE</div><h2 style="margin:8px 0 0;font-size:21px">Быстро добавить</h2></div><button class="icon-btn" data-act="quick-add-close" aria-label="Закрыть">×</button></div>';
+    out+='<div class="quick-add-kinds">'+kinds.map(function(k){return '<button class="quick-add-kind'+(state.quickAddKind===k[0]?' active':'')+'" data-quick-kind="'+k[0]+'"><span>'+k[1]+'</span>'+k[2]+'</button>';}).join('')+'</div>';
+    var kind=state.quickAddKind;
+    out+='<div class="quick-add-form">';
+    if(kind==='note'){
+      out+='<input class="field" id="qaTitle" placeholder="Название заметки"><input class="field" id="qaSubject" placeholder="Предмет / тег"><textarea class="field" id="qaDetails" placeholder="Текст заметки" rows="4"></textarea>';
+    }else{
+      out+='<input class="field" id="qaTitle" placeholder="'+(kind==='homework'?'Что задали?':kind==='event'?'Название события':'Что нужно сделать?')+'">';
+      out+='<input class="field" id="qaSubject" placeholder="'+(kind==='event'?'Тип события':'Предмет / категория')+'">';
+      out+='<div class="btn-row"><input class="field" id="qaDate" type="date" value="'+todayIso()+'"><input class="field" id="qaTime" type="time"></div>';
+      if(kind==='task')out+='<select class="field" id="qaPriority"><option value="low">Низкий приоритет</option><option value="medium" selected>Обычный приоритет</option><option value="high">Высокий приоритет</option></select>';
+      out+='<textarea class="field" id="qaDetails" rows="3" placeholder="Описание (необязательно)"></textarea>';
+    }
+    out+='<button class="btn btn-primary" data-act="quick-add-save">Сохранить</button></div></div>';
+    root.innerHTML=out;
   }
 
   function renderNotes(){
@@ -2023,6 +2053,7 @@
     else if (state.tab === 'marks') view.innerHTML = renderMarks();
     else view.innerHTML = renderMore();
     renderSim();
+    renderQuickAddUI();
   };
 
   window.openTabFromWidget=function(tab){state.tab=tab==='hw'?'hw':'today';render();};
@@ -2126,6 +2157,10 @@
     var homeMove=e.target.closest('[data-home-move]');
     if(homeMove){var moveKey=homeMove.getAttribute('data-home-move'),moveStep=Number(homeMove.getAttribute('data-step')),order=state.appearance.homeOrder,from=order.indexOf(moveKey),to=from+moveStep;if(from>=0&&to>=0&&to<order.length){var swap=order[to];order[to]=order[from];order[from]=swap;saveAppearance();}return;}
 
+    var quickKind=e.target.closest('[data-quick-kind]');
+    if(quickKind){state.quickAddKind=quickKind.getAttribute('data-quick-kind');renderQuickAddUI();return;}
+    var quickBackdrop=e.target.closest('#quickAddRoot');
+    if(quickBackdrop&&e.target===quickBackdrop){state.quickAddOpen=false;renderQuickAddUI();return;}
     var morePage=e.target.closest('[data-morepage]');
     if(morePage){state.morePage=morePage.getAttribute('data-morepage');render();return;}
     var themeChoice=e.target.closest('[data-theme-choice]');
@@ -2184,7 +2219,18 @@
     var act = e.target.closest('[data-act]');
     if (act) {
       var a = act.getAttribute('data-act');
-      if (a === 'login') { if (hasBridge) App.login(); else toast('Откройте в Android-приложении'); }
+      if (a === 'quick-add') {state.quickAddOpen=true;renderQuickAddUI();}
+      else if (a === 'quick-add-close') {state.quickAddOpen=false;renderQuickAddUI();}
+      else if (a === 'quick-add-save') {
+        var qt=(document.getElementById('qaTitle')||{}).value||'',qs=(document.getElementById('qaSubject')||{}).value||'',qd=(document.getElementById('qaDate')||{}).value||todayIso(),qtime=(document.getElementById('qaTime')||{}).value||'',qdetails=(document.getElementById('qaDetails')||{}).value||'',qid='quick-'+Date.now(),qkind=state.quickAddKind;
+        if(!qt.trim()&&qkind!=='note'){toast('Заполни название');return;}
+        if(qkind==='task'){state.extras.tasks.push({id:qid,title:qt.trim(),subject:qs.trim(),date:qd,time:qtime,priority:(document.getElementById('qaPriority')||{}).value||'medium',details:qdetails.trim(),done:false,createdAt:Date.now()});state.plannerDay=qd;}
+        else if(qkind==='homework'){if(!qs.trim()){toast('Укажи предмет');return;}state.extras.customHw.push({id:qid,date:qd,subject:qs.trim(),text:qt.trim(),details:qdetails.trim(),created_by_user:true});}
+        else if(qkind==='event'){state.extras.events.push({id:qid,date:qd,title:qt.trim(),type:qs.trim()||'Событие',note:qdetails.trim()});state.calendarDay=qd;state.calendarMonth=qd.slice(0,7);}
+        else {if(!qt.trim()&&!qdetails.trim()){toast('Заметка пустая');return;}state.extras.notes.unshift({id:qid,title:qt.trim()||'Без названия',subject:qs.trim(),body:qdetails.trim(),pinned:false,createdAt:Date.now(),updatedAt:Date.now()});}
+        saveExtras();state.quickAddOpen=false;render();toast(qkind==='task'?'Задача добавлена':qkind==='homework'?'Домашнее задание добавлено':qkind==='event'?'Событие добавлено':'Заметка сохранена');
+      }
+      else if (a === 'login') { if (hasBridge) App.login(); else toast('Откройте в Android-приложении'); }
       else if (a === 'sync') doSync();
       else if (a === 'theme') toggleTheme();
       else if (a === 'toggle-addhw') {state.showAddHw=!state.showAddHw;render();}
