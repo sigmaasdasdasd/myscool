@@ -88,6 +88,8 @@ class NextLessonWidgetProvider : AppWidgetProvider() {
             val accent = ExtraWidgetData.color(ctx)
             val rv = RemoteViews(ctx.packageName, R.layout.widget_next)
             rv.setOnClickPendingIntent(R.id.next_widget_root, ExtraWidgetData.openIntent(ctx))
+            rv.setInt(R.id.next_widget_root, "setBackgroundResource",
+                if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "glass") R.drawable.widget_glass else R.drawable.widget_bg)
             rv.setTextColor(R.id.next_widget_next, accent)
             if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "light") {
                 rv.setInt(R.id.next_widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
@@ -159,13 +161,15 @@ class HomeworkWidgetProvider : AppWidgetProvider() {
 
             val rv = RemoteViews(ctx.packageName, R.layout.widget_homework)
             rv.setOnClickPendingIntent(R.id.homework_widget_root, ExtraWidgetData.openIntent(ctx))
+            rv.setInt(R.id.homework_widget_root, "setBackgroundResource",
+                if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "glass") R.drawable.widget_glass else R.drawable.widget_bg)
             val accent = ExtraWidgetData.color(ctx)
             rv.setTextColor(R.id.homework_widget_count, accent)
             if (ExtraWidgetData.prefs(ctx).getString("widget_style", "dark") == "light") {
                 rv.setInt(R.id.homework_widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
-                rv.setTextColor(R.id.homework_widget_row1, Color.parseColor("#111827"))
-                rv.setTextColor(R.id.homework_widget_row2, Color.parseColor("#111827"))
-                rv.setTextColor(R.id.homework_widget_row3, Color.parseColor("#111827"))
+                rv.setTextColor(R.id.homework_widget_row1, Color.parseColor("#F4F1EA"))
+                rv.setTextColor(R.id.homework_widget_row2, Color.parseColor("#F4F1EA"))
+                rv.setTextColor(R.id.homework_widget_row3, Color.parseColor("#F4F1EA"))
                 rv.setTextColor(R.id.homework_widget_hint, Color.parseColor("#4B5563"))
             }
             rv.setTextViewText(R.id.homework_widget_count, todo.size.toString() + " осталось")

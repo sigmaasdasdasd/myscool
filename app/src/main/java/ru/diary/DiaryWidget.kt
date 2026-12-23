@@ -83,7 +83,7 @@ class DiaryWidget : AppWidgetProvider() {
             }
             val nextAt = when {
                 active -> (now / 60_000L + 1L) * 60_000L
-                nextStart != Long.MAX_VALUE -> nextStart
+                nextStart != Long.MAX_VALUE -> if (nextStart - now <= 3_600_000L) (now / 60_000L + 1L) * 60_000L else nextStart - 3_600_000L
                 else -> 0L
             }
             val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -253,7 +253,9 @@ class DiaryWidget : AppWidgetProvider() {
 
             val lessons = data.optJSONArray("lessons").objects()
             val marks = data.optJSONArray("marks").objects()
-            val hw = data.optJSONArray("hw").objects().filter { it.optString("id") !in doneIds }
+            val custom = runCatching { JSONObject(prefs.getString("extras", "{}") ?: "{}") }.getOrDefault(JSONObject()).optJSONArray("customHw")
+            val hw = (data.optJSONArray("hw").objects() + custom.objects())
+                .filter { it.optString("id") !in doneIds }.sortedBy { it.optString("date") }
 
             val numericMarks = marks.filter { !it.optBoolean("is_point", false) }
                 .mapNotNull { m ->
@@ -292,7 +294,8 @@ class DiaryWidget : AppWidgetProvider() {
             val showNext = prefs.getBoolean("widget_show_next", true)
             views.setTextColor(R.id.w_btn_refresh, widgetAccent)
             views.setTextColor(R.id.w_next_lesson, widgetAccent)
-            if (!showGpa) views.setViewVisibility(R.id.w_gpa_ring, View.GONE)
+            views.setViewVisibility(R.id.w_gpa_ring, if (showGpa) View.VISIBLE else View.GONE)
+            views.setInt(R.id.widget_root, "setBackgroundResource", if (widgetStyle == "glass") R.drawable.widget_glass else R.drawable.widget_bg)
             if (widgetStyle == "light") {
                 views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor("#E9EDF4"))
                 views.setInt(R.id.w_hero, "setBackgroundColor", Color.parseColor("#FFFFFF"))

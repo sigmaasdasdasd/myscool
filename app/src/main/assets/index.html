@@ -365,6 +365,19 @@
   body.compact-ui .lesson-card { padding:9px 11px; border-radius:14px; }
   body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
   .hidden { display: none !important; }
+  body.glass { background-image:radial-gradient(circle at 10% 8%,color-mix(in srgb,var(--accent) 38%,transparent),transparent 42%),radial-gradient(circle at 95% 40%,rgba(77,139,255,.38),transparent 45%),radial-gradient(circle at 25% 92%,rgba(210,100,255,.30),transparent 45%); background-size:auto; background-attachment:fixed; }
+  body.glass .card, body.glass .lesson-card, body.glass .hw-item, body.glass .subj-card, body.glass .day-pill:not(.active), body.glass .chip:not(.active), body.glass .icon-btn, body.glass .week-day:not(.active), body.glass .achievement, body.glass .dock, body.glass .sheet {
+    background:color-mix(in srgb,var(--card) 52%,transparent); border-color:color-mix(in srgb,var(--ink) 16%,transparent);
+    backdrop-filter:blur(var(--blur)) saturate(150%); -webkit-backdrop-filter:blur(var(--blur)) saturate(150%); }
+  body.glass .ticket { background:color-mix(in srgb,var(--hero) 80%,transparent); backdrop-filter:blur(var(--blur)); -webkit-backdrop-filter:blur(var(--blur)); }
+  body.glass .perf::before, body.glass .perf::after { opacity:.45; }
+  body.r-sharp .card, body.r-sharp .ticket, body.r-sharp .lesson-card, body.r-sharp .hw-item, body.r-sharp .subj-card, body.r-sharp .btn, body.r-sharp .dock, body.r-sharp .dock-btn { border-radius:8px; }
+  body.r-round .card, body.r-round .ticket, body.r-round .lesson-card, body.r-round .hw-item, body.r-round .subj-card, body.r-round .btn { border-radius:30px; }
+  body.dock-icons .dock-btn > span:not(.ic):not(.dock-badge) { display:none; }
+  body.dock-big .dock-btn { padding:15px 2px; font-size:12px; }
+  body.dock-big { padding-bottom:124px; }
+  body.narrow { padding-left:8px; padding-right:8px; }
+  body.wide { padding-left:22px; padding-right:22px; }
 </style>
 </head>
 <body>
@@ -511,11 +524,20 @@
   function applyAppearance(){
     var a=state.appearance||{};
     var accent=validHex(a.appAccent)?a.appAccent:'#C8FF00';
-    document.documentElement.style.setProperty('--accent',accent);
-    document.documentElement.style.setProperty('--accent-ink','#101216');
+    var rs=document.documentElement.style;
+    if(accent.toUpperCase()==='#C8FF00'){rs.removeProperty('--accent');rs.removeProperty('--accent-ink');}
+    else{rs.setProperty('--accent',accent);rs.setProperty('--accent-ink','#101216');}
     document.body.classList.toggle('compact-ui',a.density==='compact');
     document.body.classList.toggle('no-motion',a.animations===false);
-    document.body.style.fontSize=(Number(a.fontScale)||100)+'%';
+    document.body.style.zoom=(Number(a.fontScale)||100)/100;
+    document.body.classList.toggle('glass',!!a.glass);
+    var st=document.documentElement.style;
+    st.setProperty('--blur',(Number(a.blur)||18)+'px');
+    ['sharp','round'].forEach(function(k){document.body.classList.toggle('r-'+k,a.corners===k);});
+    document.body.classList.toggle('dock-icons',a.dock==='icons');
+    document.body.classList.toggle('dock-big',a.dock==='big');
+    document.body.classList.toggle('narrow',a.pad==='narrow');
+    document.body.classList.toggle('wide',a.pad==='wide');
   }
   function saveAppearance(){
     applyAppearance();
@@ -580,7 +602,7 @@
     var contextText='';
     if(context.length)contextText+='Ближайшие уроки:\n'+context.join('\n')+'\n';
     if(homework.length)contextText+='Невыполненные задания:\n'+homework.map(function(h){return h.subject+': '+h.text;}).join('\n');
-    state.aiMessages.push({role:'user',content:question+(contextText?'\n\nКонтекст моего дневника:\n'+contextText:'' )});
+    state.aiMessages.push({role:'user',show:question,content:question+(contextText?'\n\nКонтекст моего дневника:\n'+contextText:'' )});
     state.aiMessages=state.aiMessages.slice(-16);
     state.aiError='';state.aiBusy=true;
     render();
@@ -598,9 +620,10 @@
     if(state.focusRunning)return;
     if(state.focusRemaining<=0)state.focusRemaining=25*60;
     state.focusRunning=true;
+    var focusEnd=Date.now()+state.focusRemaining*1000;
     state.focusTimer=setInterval(function(){
       if(!state.focusRunning)return;
-      state.focusRemaining=Math.max(0,state.focusRemaining-1);
+      state.focusRemaining=Math.max(0,Math.ceil((focusEnd-Date.now())/1000));
       var el=document.getElementById('focusCountdown');if(el)el.textContent=focusClock();
       var bar=document.getElementById('focusProgress');if(bar)bar.style.width=((1500-state.focusRemaining)/1500*100)+'%';
       if(state.focusRemaining===0){
@@ -811,7 +834,7 @@
     var d = state.data;
     var lessons = d.lessons || [];
     var marks = d.marks || [];
-    var hw = (d.hw || []).filter(function(h){ return !state.done.has(h.id); });
+    var hw = (d.hw || []).concat(state.extras.customHw || []).filter(function(h){ return !state.done.has(h.id); });
     var st = calcStats(marks);
     var t = todayIso();
     var nm = nowMin();
@@ -845,7 +868,7 @@
 
     if (curIdx >= 0) {
       var cur = todayLessons[curIdx];
-      var cs = toMin(cur.time), ce = toMin(cur.end_time); if (ce <= cs) ce = cs + 45;
+      var cs = toMin(cur.time), ce = toMin(cur.end_time); if (ce <= cs) ce = cs + 40;
       var pct = Math.max(0, Math.min(100, Math.round((nm - cs) / Math.max(1, ce - cs) * 100)));
       var left = Math.max(1, ce - nm);
       pill = '● СЕЙЧАС ИДЁТ'; pillCls = 'pill-lime';
@@ -912,7 +935,7 @@
     var dayLessons = lessons.filter(function(l){ return l.date === state.day; })
       .sort(function(a,b){ return (a.time||'').localeCompare(b.time||''); });
     var out = ticket + strip;
-    var upcomingTests = lessons.filter(function(l){return l.date >= t && l.date <= addDays(t,14) && (l.is_control || /контрольн|к\\s*[/\\.]\\s*р|самостоятельн|проверочн|тест|диктант|экзамен|зач[её]т/i.test(String(l.assessment||'')));}).sort(function(a,b){return String(a.date).localeCompare(String(b.date)) || String(a.time||'').localeCompare(String(b.time||''));});
+    var upcomingTests = lessons.filter(function(l){return l.date >= t && l.date <= addDays(t,14) && (l.is_control || /контрольн|к\s*[/\\.]\\s*р|самостоятельн|проверочн|тест|диктант|экзамен|зач[её]т/i.test(String(l.assessment||'')));}).sort(function(a,b){return String(a.date).localeCompare(String(b.date)) || String(a.time||'').localeCompare(String(b.time||''));});
     if(upcomingTests.length){
       out += '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Ближайшие контрольные</span><span class="sec-sub">'+upcomingTests.length+'</span></div>';
       upcomingTests.slice(0,3).forEach(function(l){out += '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="l-head"><b>'+esc(l.subject)+'</b><span class="badge">'+esc(l.date===t?'Сегодня':fmtRuShort(l.date))+'</span></div>'+(l.topic?'<div class="l-preview" style="display:block">Тема: '+esc(l.topic)+'</div>':'')+'</div>';});
@@ -1227,7 +1250,7 @@
     out+='<div class="card premium-card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Чат-помощник</span><span class="sec-sub">'+(state.aiBusy?'Думает…':'Gemini')+'</span></div>';
     if(!state.aiMessages.length)out+='<div class="empty" style="padding:20px"><b>С чего начнём?</b>Напиши вопрос или выбери одно из домашних заданий ниже. Я добавлю в запрос ближайшие уроки и незакрытые задания.</div>';
     out+='<div class="chat-list" id="aiChat">';
-    state.aiMessages.forEach(function(m){out+='<div class="chat-message '+(m.role==='user'?'user':'assistant')+'"><div class="chat-avatar">'+(m.role==='user'?'Я':'✦')+'</div><div class="chat-bubble">'+esc(m.content)+'</div></div>';});
+    state.aiMessages.forEach(function(m){out+='<div class="chat-message '+(m.role==='user'?'user':'assistant')+'"><div class="chat-avatar">'+(m.role==='user'?'Я':'✦')+'</div><div class="chat-bubble">'+esc(m.show||m.content)+'</div></div>';});
     if(state.aiBusy)out+='<div class="chat-message"><div class="chat-avatar">✦</div><div class="chat-bubble">Собираю объяснение…</div></div>';
     if(state.aiError)out+='<div class="chat-message error"><div class="chat-avatar">!</div><div class="chat-bubble">'+esc(state.aiError)+'</div></div>';
     out+='</div><textarea class="field full" id="aiQuestion" rows="3" placeholder="Например: объясни дискриминант на простом примере..."></textarea>'
@@ -1241,7 +1264,7 @@
       +'<div class="focus-face"><div class="focus-ring"><div><div class="focus-clock mono" id="focusCountdown">'+focusClock()+'</div><div class="stat-lbl">МИНУТЫ</div></div></div>'
       +'<div class="progress-track"><div class="progress-fill" id="focusProgress" style="width:'+focusPct+'%;background:var(--accent)"></div></div>'
       +'<div class="hero-sub" style="justify-content:center;margin-top:9px">'+(state.focusRunning?'Не отвлекайся. Ты справишься.':'25 минут — только одна задача.')+'</div></div>'
-      +'<div class="btn-row"><button class="btn btn-primary" data-act="focus-start">'+(state.focusRunning?'Продолжить':'Начать фокус')+'</button><button class="btn btn-ghost" data-act="focus-reset">Сбросить</button></div>'
+      +'<div class="btn-row"><button class="btn btn-primary" data-act="focus-start">'+(state.focusRunning?'Идёт…':'Начать фокус')+'</button><button class="btn btn-ghost" data-act="focus-reset">Сбросить</button></div>'
       +'<div class="diag-box">Завершено фокус-сессий: '+focusSessions+'. Если закрыть приложение полностью, таймер остановится.</div></div>';
     return out;
   }
@@ -1254,7 +1277,7 @@
       +'<div class="setting-row"><div><b>Плотность интерфейса</b><small>Компактный режим показывает больше информации</small></div><select class="field" id="densityMode" style="width:130px"><option value="normal" '+(a.density!=='compact'?'selected':'')+'>Обычный</option><option value="compact" '+(a.density==='compact'?'selected':'')+'>Компактный</option></select></div>'
       +'<div class="setting-row"><div><b>Размер текста</b><small>Подстрой под экран</small></div><select class="field" id="fontScale" style="width:130px"><option value="90" '+(+a.fontScale===90?'selected':'')+'>90%</option><option value="100" '+(+a.fontScale!==90&&+a.fontScale!==110?'selected':'')+'>100%</option><option value="110" '+(+a.fontScale===110?'selected':'')+'>110%</option></select></div>'
       +'<div class="setting-row"><div><b>Анимации</b><small>Плавное появление карточек и эффектов</small></div><button class="btn '+(a.animations!==false?'btn-primary':'btn-ghost')+'" data-act="toggle-motion">'+(a.animations!==false?'Включены':'Выключены')+'</button></div></div>';
-    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Стиль виджетов</span></div><div class="chips-row"><div class="chip'+((a.widgetStyle||'dark')==='dark'?' active':'')+'" data-widget-style="dark">MIDNIGHT</div><div class="chip'+(a.widgetStyle==='light'?' active':'')+'" data-widget-style="light">CLOUD</div></div>'
+    out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Стиль виджетов</span></div><div class="chips-row"><div class="chip'+((a.widgetStyle||'dark')==='dark'?' active':'')+'" data-widget-style="dark">MIDNIGHT</div><div class="chip'+(a.widgetStyle==='light'?' active':'')+'" data-widget-style="light">CLOUD</div><div class="chip'+(a.widgetStyle==='glass'?' active':'')+'" data-widget-style="glass">GLASS</div></div>'
       +'<div class="sec-head"><span class="sec-title">Цвет виджетов</span></div>'+swatches('widget',String(a.widgetAccent||'#C8FF00'))
       +'<div class="setting-row"><div><b>Показывать средний балл</b><small>В основном виджете</small></div><button class="btn '+(a.showGpa!==false?'btn-primary':'btn-ghost')+'" data-act="toggle-gpa">'+(a.showGpa!==false?'Да':'Нет')+'</button></div>'
       +'<div class="setting-row"><div><b>Показывать следующий урок</b><small>Строка под текущим уроком</small></div><button class="btn '+(a.showNext!==false?'btn-primary':'btn-ghost')+'" data-act="toggle-next">'+(a.showNext!==false?'Да':'Нет')+'</button></div>'
@@ -1264,6 +1287,20 @@
       +'<div class="card" style="background:var(--card2)"><b>◷ Следующий урок</b><div class="hero-sub">Компактный: тема, время и прогресс 40-минутного урока.</div><button class="btn btn-primary" style="margin-top:8px" data-widget-kind="next">＋ Добавить компактный</button></div>'
       +'<div class="card" style="background:var(--card2)"><b>✓ Мой фокус</b><div class="hero-sub">Домашние задания, выполненные дела и ближайшая контрольная.</div><button class="btn btn-primary" style="margin-top:8px" data-widget-kind="homework">＋ Добавить список дел</button></div></div>';
     return out;
+  }
+
+  function renderPhone(){
+    var a=state.appearance;
+    function row(title,id,cur,opts){
+      return '<div class="setting-row"><b>'+title+'</b><select class="field" id="'+id+'" style="width:150px">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(cur)===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
+    }
+    return '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Стекло и телефон</span></div>'
+      +row('Режим стекла','uiGlass',a.glass?'1':'0',[['0','Выключен'],['1','Включён']])
+      +row('Размытие','uiBlur',a.blur||18,[['8','Слабое'],['18','Среднее'],['30','Сильное']])
+      +row('Углы','uiCorners',a.corners||'normal',[['sharp','Острые'],['normal','Обычные'],['round','Круглые']])
+      +row('Нижнее меню','uiDock',a.dock||'normal',[['normal','Обычное'],['icons','Только значки'],['big','Крупное']])
+      +row('Поля по краям','uiPad',a.pad||'normal',[['narrow','Узкие'],['normal','Обычные'],['wide','Широкие']])
+      +'</div>';
   }
 
   function renderMore(){
@@ -1276,7 +1313,7 @@
     if(state.morePage==='calendar') return nav+renderCalendar();
     if(state.morePage==='achievements') return nav+renderAchievements();
     if(state.morePage==='ai') return nav+renderAI();
-    if(state.morePage==='design') return nav+renderDesign();
+    if(state.morePage==='design') return nav+renderPhone()+renderDesign();
     var cfg=reminderSettings(), controlAlerts=controlAlertsEnabled(), notifPermission=notificationPermissionGranted(), theme=hasBridge?App.theme():(localStorage.getItem('diary_theme')||'noir');
     var themes=[['noir','NOIR'],['chalk','CHALK'],['ocean','OCEAN'],['violet','VIOLET']];
     var themeHtml=themes.map(function(t){return '<div class="chip'+(theme===t[0]?' active':'')+'" data-theme-choice="'+t[0]+'">'+t[1]+'</div>';}).join('');
@@ -1356,7 +1393,7 @@
     document.getElementById('connDot').className = 'live-dot' + ((hasTok || isDemo) ? '' : ' off');
     document.getElementById('demoTag').textContent = isDemo ? 'DEMO' : '';
 
-    var todoHw = (state.data.hw || []).filter(function(h){ return !state.done.has(h.id); }).length;
+    var todoHw = (state.data.hw || []).concat(state.extras.customHw || []).filter(function(h){ return !state.done.has(h.id); }).length;
     var badge = document.getElementById('hwBadge');
     badge.textContent = todoHw;
     badge.classList.toggle('hidden', todoHw === 0);
@@ -1418,7 +1455,7 @@
     var dayEl = e.target.closest('[data-day]');
     if (dayEl) { state.day = dayEl.getAttribute('data-day'); render(); return; }
     var weekNav=e.target.closest('[data-weeknav]');
-    if(weekNav){state.weekOffset+=Number(weekNav.getAttribute('data-weeknav'));render();return;}
+    if(weekNav){var step=Number(weekNav.getAttribute('data-weeknav'));state.weekOffset+=step;state.day=addDays(state.day,7*step);render();return;}
     var calDay=e.target.closest('[data-calday]');
     if(calDay){state.calendarDay=calDay.getAttribute('data-calday');render();return;}
     var monthNav=e.target.closest('[data-monthshift]');
@@ -1545,6 +1582,14 @@
   });
   document.addEventListener('keydown',function(e){
     if(e.target&&e.target.id==='aiQuestion'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAssistant();}
+  });
+
+  document.addEventListener('change',function(e){
+    var map={uiGlass:'glass',uiBlur:'blur',uiCorners:'corners',uiDock:'dock',uiPad:'pad'}, key=map[e.target.id];
+    if(!key)return;
+    var v=e.target.value;
+    state.appearance[key]=key==='glass'?v==='1':key==='blur'?Number(v):v;
+    saveAppearance();
   });
 
   // Живое обновление прогресс-бара каждые 30 сек

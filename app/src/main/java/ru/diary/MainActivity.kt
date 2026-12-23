@@ -423,6 +423,7 @@ class MainActivity : Activity() {
                 .apply()
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
+            DiaryReminders.schedule(this@MainActivity)
             DiaryWidget.updateAll(this@MainActivity)
             js("localStorage.removeItem('diary_demo_active');render();toast('Вы вышли из аккаунта')")
         }
