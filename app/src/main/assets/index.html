@@ -1029,14 +1029,13 @@
 
   function renderNotes(){
     workspaceEnsure();
-    var q=String(state.noteSearch||'').toLowerCase(),notes=state.extras.notes.slice().sort(function(a,b){return Number(!!b.pinned)-Number(!!a.pinned)||(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0);});
-    if(q)notes=notes.filter(function(n){return (String(n.title||'')+' '+String(n.body||'')+' '+String(n.subject||'')).toLowerCase().indexOf(q)>=0;});
+    var q=String(state.noteSearch||'').toLowerCase(),notes=state.extras.notes.slice().sort(function(a,b){return Number(!!b.pinned)-Number(!!a.pinned)||(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0);}),matchingCount=notes.filter(function(n){return (String(n.title||'')+' '+String(n.body||'')+' '+String(n.subject||'')).toLowerCase().indexOf(q)>=0;}).length;
     var editing=state.extras.notes.find(function(n){return n.id===state.noteEditId;})||null;
     var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">NOTEBOOK</span><h1 class="hero-subject" style="font-size:25px">Мои заметки</h1><div class="hero-sub">Конспекты, формулы, идеи и быстрые записи. Всё хранится локально.</div></div></div>';
-    out+='<div class="card"><input class="field full" id="noteSearch" placeholder="Поиск по заметкам" value="'+esc(state.noteSearch||'')+'"><div class="sec-head" style="margin-top:14px"><span class="sec-title">'+(editing?'Редактирование':'Новая заметка')+'</span><span class="sec-sub">'+notes.length+' найдено</span></div>';
+    out+='<div class="card"><input class="field full" id="noteSearch" placeholder="Поиск по заметкам" value="'+esc(state.noteSearch||'')+'"><div class="sec-head" style="margin-top:14px"><span class="sec-title">'+(editing?'Редактирование':'Новая заметка')+'</span><span class="sec-sub">'+matchingCount+' найдено</span></div>';
     out+='<div class="workspace-form"><input class="field full" id="noteTitle" placeholder="Название заметки" value="'+esc(editing?editing.title:'')+'"><input class="field full" id="noteSubject" placeholder="Предмет / тег" value="'+esc(editing?editing.subject:'')+'"><textarea class="field full" id="noteBody" placeholder="Запиши всё важное...">'+esc(editing?editing.body:'')+'</textarea><div class="btn-row"><button class="btn btn-primary" data-act="note-save">'+(editing?'Сохранить изменения':'Сохранить заметку')+'</button>'+(editing?'<button class="btn btn-ghost" data-act="note-cancel">Отмена</button>':'')+'</div></div></div>';
     if(!notes.length)out+='<div class="workspace-empty">Заметок пока нет. Мозг не обязан хранить всё сам, ему и так досталось.</div>';
-    notes.forEach(function(n){out+='<div class="note-card'+(n.pinned?' pinned':'')+'"><div class="l-head"><div><b>'+esc(n.title||'Без названия')+'</b><div class="hero-sub">'+esc(n.subject||'Без предмета')+' · '+new Date(Number(n.updatedAt)||Date.now()).toLocaleDateString('ru-RU')+'</div></div><span class="badge">'+(n.pinned?'Закреплено':'Заметка')+'</span></div><div class="note-content">'+esc(n.body||'')+'</div><div class="workspace-actions" style="margin-top:10px"><button class="tiny-btn" data-note-edit="'+esc(n.id)+'">Изменить</button><button class="tiny-btn" data-note-pin="'+esc(n.id)+'">'+(n.pinned?'Открепить':'Закрепить')+'</button><button class="tiny-btn" data-note-delete="'+esc(n.id)+'">Удалить</button></div></div>';});
+    notes.forEach(function(n){out+='<div class="note-card'+(n.pinned?' pinned':'')+'" data-note-search="'+esc((String(n.title||'')+' '+String(n.body||'')+' '+String(n.subject||'')).toLowerCase())+'"><div class="l-head"><div><b>'+esc(n.title||'Без названия')+'</b><div class="hero-sub">'+esc(n.subject||'Без предмета')+' · '+new Date(Number(n.updatedAt)||Date.now()).toLocaleDateString('ru-RU')+'</div></div><span class="badge">'+(n.pinned?'Закреплено':'Заметка')+'</span></div><div class="note-content">'+esc(n.body||'')+'</div><div class="workspace-actions" style="margin-top:10px"><button class="tiny-btn" data-note-edit="'+esc(n.id)+'">Изменить</button><button class="tiny-btn" data-note-pin="'+esc(n.id)+'">'+(n.pinned?'Открепить':'Закрепить')+'</button><button class="tiny-btn" data-note-delete="'+esc(n.id)+'">Удалить</button></div></div>';});
     return out;
   }
 
@@ -2065,8 +2064,16 @@
 
   document.getElementById('themeBtn').addEventListener('click', toggleTheme);
   document.getElementById('syncBtn').addEventListener('click', doSync);
+  document.addEventListener('input',function(e){
+    if(e.target&&e.target.id==='noteSearch'){
+      state.noteSearch=e.target.value||'';
+      var q=state.noteSearch.toLowerCase();
+      document.querySelectorAll('[data-note-search]').forEach(function(el){
+        el.classList.toggle('hidden',!!q&&String(el.getAttribute('data-note-search')||'').indexOf(q)<0);
+      });
+    }
+  });
   document.addEventListener('change',function(e){
-    if(e.target.id==='noteSearch'){state.noteSearch=e.target.value||'';render();return;}
     if(e.target.id==='appAccentCustom'){if(validHex(e.target.value)){state.appearance.appAccent=e.target.value;saveAppearance();}}
     else if(e.target.id==='densityMode'){state.appearance.density=e.target.value;saveAppearance();}
     else if(e.target.id==='fontScale'){state.appearance.fontScale=Number(e.target.value)||100;saveAppearance();}
