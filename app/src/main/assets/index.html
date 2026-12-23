@@ -2112,6 +2112,9 @@
     var tabBtn = e.target.closest('.dock-btn');
     if (tabBtn) { state.tab = tabBtn.getAttribute('data-tab'); window.scrollTo(0,0); render(); return; }
 
+    var shortTab=e.target.closest('[data-tab-short]');
+    if(shortTab){state.tab=shortTab.getAttribute('data-tab-short');window.scrollTo(0,0);render();return;}
+
     var dayEl = e.target.closest('[data-day]');
     if (dayEl) { state.day = dayEl.getAttribute('data-day'); render(); return; }
     var weekNav=e.target.closest('[data-weeknav]');
