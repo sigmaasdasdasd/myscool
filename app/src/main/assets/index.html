@@ -255,7 +255,7 @@
   /* Нижняя капсульная панель */
   .dock {
     position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 40;
-    background: var(--dock); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    background: var(--dock);
     border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 6px;
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
     box-shadow: 0 16px 38px rgba(0,0,0,.42);
@@ -359,18 +359,34 @@
   .premium-card::after { content:''; position:absolute; inset:-60% auto auto -30%; width:65%; height:220%; transform:rotate(25deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.045),transparent); pointer-events:none; }
   @keyframes rise-in { from { opacity:0; transform:translateY(9px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
   @keyframes glow-pulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent); } 50% { box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 15%,transparent); } }
-  .ticket,.card,.hw-item,.achievement { animation:rise-in .3s ease both; }
+  .ticket,.card,.hw-item,.achievement { animation:none; }
   .live-dot { animation:glow-pulse 2.6s ease-in-out infinite; }
   body.compact-ui .card { padding:11px; border-radius:15px; margin-bottom:8px; }
   body.compact-ui .lesson-card { padding:9px 11px; border-radius:14px; }
   body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
   .hidden { display: none !important; }
-  body.glass { background-image:radial-gradient(circle at 10% 8%,color-mix(in srgb,var(--accent) 38%,transparent),transparent 42%),radial-gradient(circle at 95% 40%,rgba(77,139,255,.38),transparent 45%),radial-gradient(circle at 25% 92%,rgba(210,100,255,.30),transparent 45%); background-size:auto; background-attachment:fixed; }
-  body.glass .card, body.glass .lesson-card, body.glass .hw-item, body.glass .subj-card, body.glass .day-pill:not(.active), body.glass .chip:not(.active), body.glass .icon-btn, body.glass .week-day:not(.active), body.glass .achievement, body.glass .dock, body.glass .sheet {
-    background:color-mix(in srgb,var(--card) 52%,transparent); border-color:color-mix(in srgb,var(--ink) 16%,transparent);
-    backdrop-filter:blur(var(--blur)) saturate(150%); -webkit-backdrop-filter:blur(var(--blur)) saturate(150%); }
-  body.glass .ticket { background:color-mix(in srgb,var(--hero) 80%,transparent); backdrop-filter:blur(var(--blur)); -webkit-backdrop-filter:blur(var(--blur)); }
-  body.glass .perf::before, body.glass .perf::after { opacity:.45; }
+  /* Лёгкое стекло: прозрачность без дорогого размытия каждой карточки. */
+  body.glass {
+    background-image:
+      radial-gradient(circle at 12% 0%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 38%),
+      linear-gradient(160deg,var(--bg),color-mix(in srgb,var(--bg) 92%,var(--card)));
+    background-attachment:scroll;
+  }
+  body.glass .card, body.glass .lesson-card, body.glass .hw-item,
+  body.glass .subj-card, body.glass .day-pill:not(.active),
+  body.glass .chip:not(.active), body.glass .icon-btn,
+  body.glass .week-day:not(.active), body.glass .achievement,
+  body.glass .sheet {
+    background:color-mix(in srgb,var(--card) 88%,transparent);
+    border-color:color-mix(in srgb,var(--ink) 13%,transparent);
+  }
+  body.glass .ticket { background:color-mix(in srgb,var(--hero) 94%,transparent); }
+  body.glass .dock {
+    background:color-mix(in srgb,var(--card) 82%,transparent);
+    backdrop-filter:blur(min(var(--blur),8px)) saturate(112%);
+    -webkit-backdrop-filter:blur(min(var(--blur),8px)) saturate(112%);
+  }
+  body.glass .perf::before, body.glass .perf::after { opacity:.35; }
   body.r-sharp .card, body.r-sharp .ticket, body.r-sharp .lesson-card, body.r-sharp .hw-item, body.r-sharp .subj-card, body.r-sharp .btn, body.r-sharp .dock, body.r-sharp .dock-btn { border-radius:8px; }
   body.r-round .card, body.r-round .ticket, body.r-round .lesson-card, body.r-round .hw-item, body.r-round .subj-card, body.r-round .btn { border-radius:30px; }
   body.dock-icons .dock-btn > span:not(.ic):not(.dock-badge) { display:none; }
@@ -428,7 +444,7 @@
   .workspace-bar{height:7px;border-radius:99px;background:var(--card2);overflow:hidden;margin-top:8px}
   .workspace-bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}
   .workspace-empty{padding:19px 12px;border:1px dashed var(--line);border-radius:15px;text-align:center;color:var(--muted);font-size:12px;line-height:1.5}
-  .quick-add-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.62);backdrop-filter:blur(9px);display:none;align-items:flex-end;justify-content:center;padding:14px}.quick-add-backdrop.show{display:flex;animation:qaFade .18s ease}.quick-add-sheet{width:min(100%,520px);max-height:88vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:var(--shadow);animation:qaUp .22s ease}.quick-add-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.quick-add-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0 16px}.quick-add-kind{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:13px;padding:10px 4px;font-size:11px;font-weight:800}.quick-add-kind.active{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}.quick-add-kind span{display:block;font-size:18px;margin-bottom:4px}.quick-add-form{display:grid;gap:9px}.quick-add-form .field{width:100%}@keyframes qaFade{from{opacity:0}to{opacity:1}}@keyframes qaUp{from{transform:translateY(24px);opacity:.5}to{transform:translateY(0);opacity:1}}
+  .quick-add-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.62);display:none;align-items:flex-end;justify-content:center;padding:14px}.quick-add-backdrop.show{display:flex;animation:qaFade .18s ease}.quick-add-sheet{width:min(100%,520px);max-height:88vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:var(--shadow);animation:qaUp .22s ease}.quick-add-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.quick-add-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0 16px}.quick-add-kind{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:13px;padding:10px 4px;font-size:11px;font-weight:800}.quick-add-kind.active{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}.quick-add-kind span{display:block;font-size:18px;margin-bottom:4px}.quick-add-form{display:grid;gap:9px}.quick-add-form .field{width:100%}@keyframes qaFade{from{opacity:0}to{opacity:1}}@keyframes qaUp{from{transform:translateY(24px);opacity:.5}to{transform:translateY(0);opacity:1}}
   @media(max-width:360px){.workspace-grid{grid-template-columns:1fr 1fr}.mini-stat{padding:8px 6px}.mini-stat b{font-size:16px}}
 
 
@@ -634,7 +650,9 @@
     document.body.style.zoom=(Number(a.fontScale)||100)/100;
     document.body.classList.toggle('glass',!!a.glass);
     var st=document.documentElement.style;
-    st.setProperty('--blur',(Number(a.blur)||18)+'px');
+    var requestedBlur=Number(a.blur);
+    if(!Number.isFinite(requestedBlur)) requestedBlur=8;
+    st.setProperty('--blur',Math.max(4,Math.min(12,requestedBlur))+'px');
     ['sharp','round'].forEach(function(k){document.body.classList.toggle('r-'+k,a.corners===k);});
     document.body.classList.toggle('dock-icons',a.dock==='icons');
     document.body.classList.toggle('dock-big',a.dock==='big');
@@ -1775,7 +1793,7 @@
     }
     return '<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">Стекло и телефон</span></div>'
       +row('Режим стекла','uiGlass',a.glass?'1':'0',[['0','Выключен'],['1','Включён']])
-      +row('Размытие','uiBlur',a.blur||18,[['8','Слабое'],['18','Среднее'],['30','Сильное']])
+      +row('Размытие','uiBlur',Math.max(4,Math.min(12,Number(a.blur)||8)),[['4','Лёгкое'],['8','Среднее'],['12','Максимум']])
       +row('Углы','uiCorners',a.corners||'normal',[['sharp','Острые'],['normal','Обычные'],['round','Круглые']])
       +row('Нижнее меню','uiDock',a.dock||'normal',[['normal','Обычное'],['icons','Только значки'],['big','Крупное']])
       +row('Поля по краям','uiPad',a.pad||'normal',[['narrow','Узкие'],['normal','Обычные'],['wide','Широкие']])
@@ -1938,13 +1956,29 @@
     return out;
   }
 
+  function renderToolsHub(){
+    var groups=[
+      {title:'Учёба',sub:'Помощь и повторение материала',items:[['ai','AI-помощник','Разбор заданий и объяснения','✦'],['exam','AI-тест','Проверка знаний','◇'],['cards','Карточки','Повторение терминов','▤'],['scanner','Сканер ДЗ','Распознать текст с фото','⌕']]},
+      {title:'Результаты',sub:'Оценки и динамика',items:[['gradesCalc','Оценки+','Расчёт среднего балла','▲'],['analytics','Нагрузка','Загруженность недели','◷'],['wrapped','Учебный итог','Сводка достижений','✧'],['knowledge','Карта знаний','Темы по предметам','⌘'],['archive','Архив','История по месяцам','▦'],['achievements','Награды','Личные достижения','★']]},
+      {title:'Дополнительно',sub:'Необязательные разделы',items:[['events','События','Изменения дневника','◉'],['habits','Привычки','Личный трекер','✓'],['privacy','Защита','Биометрия и резервная копия','⌑']]}
+    ];
+    var out='<div class="ticket"><div class="ticket-top"><span class="pill pill-lime">TOOLS</span><h1 class="hero-subject" style="font-size:25px">Инструменты</h1><div class="hero-sub">Дополнительные возможности собраны здесь и не мешают основным разделам.</div></div></div>';
+    groups.forEach(function(g){
+      out+='<div class="card"><div class="sec-head" style="margin-top:0"><span class="sec-title">'+g.title+'</span></div><div class="hero-sub" style="margin:-4px 0 12px">'+g.sub+'</div><div class="workspace-grid">';
+      g.items.forEach(function(x){out+='<button class="workspace-tile" data-morepage="'+x[0]+'"><span class="workspace-icon">'+x[3]+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>';});
+      out+='</div></div>';
+    });
+    return out;
+  }
+
   function renderMore(){
     var d=state.data, hasTok=hasBridge?App.hasToken():false;
     var upd=d.updated_at?new Date(d.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
     var diag={baseUrl:'web-preview',token:'нет',profileId:'',lastError:'',urls:''};
     if(hasBridge){try{diag=JSON.parse(App.diagnostics());}catch(e){}}
-    var pages=[['main','Настройки'],['dashboard','Главный экран'],['planner','Планировщик'],['stats','Статистика'],['notes','Заметки'],['habits','Привычки'],['cards','Карточки'],['examPrep','Подготовка'],['goals','Цели'],['projects','Проекты'],['recurring','Повторы'],['studyLog','Журнал учёбы'],['events','События'],['gradesCalc','Оценки+'],['exam','AI-тест'],['analytics','Нагрузка'],['wrapped','Wrapped'],['knowledge','Знания'],['archive','Архив'],['scanner','Сканер'],['privacy','Защита'],['design','Дизайн'],['calendar','Календарь'],['achievements','Награды'],['ai','Помощник']];
+    var pages=[['main','Настройки'],['dashboard','Главный экран'],['planner','Планировщик'],['stats','Статистика'],['notes','Заметки'],['calendar','Календарь'],['design','Дизайн'],['tools','Инструменты']];
     var nav='<div class="chips-row">'+pages.map(function(p){return '<div class="chip'+(state.morePage===p[0]?' active':'')+'" data-morepage="'+p[0]+'">'+p[1]+'</div>';}).join('')+'</div>';
+    if(state.morePage==='tools') return nav+renderToolsHub();
     if(state.morePage==='dashboard') return nav+renderDashboard();
     if(state.morePage==='planner') return nav+renderPlanner();
     if(state.morePage==='stats') return nav+renderStats();
